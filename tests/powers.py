@@ -99,3 +99,57 @@ with sync_playwright() as pw:
     assert page.evaluate("stage===0 && state==='ready'")
     assert not errors, errors
     print('PASS: all five Tour stages, special isolation and championship reset')
+
+    # A missed curve must cross the goal line rather than turning around
+    # behind the bottle. Include both walls and the last boss's reverse shot.
+    page.evaluate("""()=>{
+        for (const incoming of [false,true]) {
+            for (const sign of [-1,1]) {
+                for (const start of [45,250,455]) {
+                    resetGame();
+                    toggle();
+                    const direction = incoming ? -1 : 1;
+                    x = incoming ? 735 : 65;
+                    y = start;
+                    vx = direction*640;
+                    vy = 0;
+                    if (incoming) bossCurve=sign;
+                    else curve=sign;
+                    // Force a clean miss without changing scoring or trajectory.
+                    frozen=3;
+                    for(let i=0;i<240 && state==='playing';i++){
+                        pointer=cpu=y<250?445:55;
+                        step(1/120);
+                        if (state==='playing' && vx*direction <= 0)
+                            throw Error('Curve reversed');
+                    }
+                    if(scores[incoming?1:0]!==1) throw Error('Miss did not score');
+                }
+            }
+        }
+    }""")
+    print('PASS: clean misses score for both player and boss curves')
+
+    page.tap('#reset')
+    select('Funk')
+    touch = page.context.new_cdp_session(page)
+    def send(kind, *points):
+        touch.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=list(points)))
+
+    court=page.locator('#game').bounding_box()
+    finger=dict(x=160,y=court['y']+court['height']-70,id=1)
+    send('touchStart',finger)
+    for _ in range(3):
+        hit()
+    for selector,expected in [('#shot',True),('#powerStatus',False),('#powerStatus',True)]:
+        box=page.locator(selector).bounding_box()
+        thumb=dict(x=box['x']+box['width']/2,y=box['y']+box['height']/2,id=2)
+        send('touchStart',finger,thumb)
+        send('touchEnd',thumb)
+        assert page.evaluate('armed') == expected
+        finger['x']+=20
+        send('touchMove',finger)
+        page.wait_for_function('pointer!==null && fingers.size===1',polling=10)
+    send('touchEnd')
+    assert not errors,errors
+    print('PASS: arm and cancel shots while steering with another finger')

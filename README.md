@@ -17,7 +17,9 @@ All six modes automatically follow the screen orientation. Rotate during play to
 
 Press Space to serve, pause or resume. You can also tap the action button. In single-player, drag sideways in portrait or vertically in landscape. Use A/D or ←/→ in portrait and W/S or ↑/↓ in landscape. Hit near the center for a flat shot or aim with the tips. Best tracks the longest rally in the current session.
 
-In Funk, Bottle Wars and World Tour, three returns charge your power across points. When the bottle glows gold, press X or tap the gold meter. Pink means the next return fires your shot. Press again to cancel. For Curve, hit with the top or bottom in landscape, or left or right in portrait, to bend toward that side after midfield.
+In Funk, Bottle Wars and World Tour, three returns charge your power across points. When the bottle glows gold, press X or tap the gold meter or the Ready button below the court. On touchscreens you can do this with a second finger while steering. Pink means the next return fires your shot. Press again to cancel. For Curve, hit with the top or bottom in landscape, or left or right in portrait, to bend toward that side after midfield.
+
+On Casual, a dotted line shows where a clear opening serve will reach your bottle. The line disappears after contact and stays off on tables with moving bumpers.
 
 Single-player wins unlock Sky Lounge and Gold Palace. Switch venues between points or while paused. Sound toggles music and effects together. Reduced motion preferences disable sweeping lights, spin, bursts and cash rain.
 
@@ -37,3 +39,8 @@ The difficulty you choose before starting sets the base pace. Each level increas
 ## Browser tests
 
 Run the local server above. With Python Playwright and Chromium at /usr/bin/chromium, run `python3 tests/powers.py`, `python3 tests/orientation.py` and `python3 tests/jackpot.py`. Set GAME_URL to test a different server.
+
+
+## Simulated player feedback
+
+Run `python3 tests/playtest.py` against the local server for seeded matches with four playstyles. See [the playtest notes](PLAYTEST.md) for the method, results and reproducible commands.

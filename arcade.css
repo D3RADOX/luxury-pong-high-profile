@@ -18,7 +18,7 @@ button:hover,select:hover{border-color:var(--ice)}
 canvas{width:100%;display:block;touch-action:none;cursor:crosshair}
 #banner{position:absolute;top:54%;width:100%;text-align:center;pointer-events:none;font:1000 italic clamp(24px,5vw,58px)/1 Arial,sans-serif;text-shadow:0 4px #b22875,0 7px 14px #120327}
 #banner small{display:block;font:bold clamp(10px,1.6vw,15px) monospace;color:#ffe196;text-shadow:0 2px 4px black;margin-top:12px;letter-spacing:3px}
-nav{margin:17px 0}
+nav{margin:14px 0}
 nav>*{flex:1}
 #action{background:#ffdb91;border-color:#ffedc5;color:#0d0b22;box-shadow:0 0 20px #55fbff38;font-size:16px;transform:skew(-8deg)}
 #reset{flex:none;margin-left:calc(33% - 90px)}
@@ -38,7 +38,7 @@ header{position:absolute;left:1vw;top:10%;flex-direction:column}
 header div{flex-direction:column}
 h1,footer{display:none}
 .score{height:10svh}
-nav{margin:4px 0}
+nav{margin:2px 0}
 }
 #venue{padding:4px 8px;font-size:11px;color:#ffdb91}
 footer span{display:inline-block}
@@ -121,7 +121,7 @@ nav{display:grid;grid-template-columns:1fr 1fr auto auto}
  header div{gap:3px}
  .score{height:39px}
  footer span{display:none}
- nav{margin:5px 0}
+ nav{margin:3px 0}
  #action{font-size:12px}
  nav small{letter-spacing:-.4px}
  #expand{padding:5px}
@@ -169,4 +169,13 @@ button.picker{display:grid;text-align:left;gap:2px;padding:5px 10px;line-height:
 @media(max-width:650px),(max-height:570px){
  #shot:not(:disabled){font-size:10px;padding:3px 6px}
  #banner small{line-height:1.25}
+}
+#shot,#powerStatus{touch-action:manipulation}
+#powerStatus{border-color:#ffc958;background:#372132;padding:4px 2px;min-height:38px}
+#powerStatus[aria-pressed=true]{color:#ffb2e9;border-color:#ff99dd}
+@media(pointer:coarse){
+ #shot:not(:disabled){min-height:min(40px,9svh);min-width:68px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #powerStatus,#shot:not(:disabled){min-height:32px}
 }

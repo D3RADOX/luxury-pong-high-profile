@@ -374,7 +374,8 @@ function updateGroove() {
   shot.setAttribute('aria-label',shot.textContent);
   const status = byId('powerStatus');
   status.hidden = !full || state!=='playing';
-  status.textContent = armed ? 'Armed ✓\nHit to fire' : 'Ready!\nTap '+shotName()+' or X';
+  status.setAttribute('aria-pressed',String(armed));
+  status.textContent = armed ? 'Armed ✓\nHit to fire' : 'Ready!\nArm '+shotName();
 }
 
 function armShot() {
@@ -402,7 +403,21 @@ function pickBottle() {
   if (!settings.open) settings.showModal();
   byId('choices').children[power].focus();
 }
-shot.onclick = () => canPick() ? pickBottle() : armShot();
+// A second touch while dragging does not normally generate a click.
+// Handle this pointer separately; keep ordinary clicks for keyboard and mouse.
+for (const button of [shot, byId('powerStatus')]) {
+  button.onpointerdown = e => {
+    if (e.pointerType==='touch' && !e.isPrimary && fingers.size) {
+      e.preventDefault();
+      armShot();
+    }
+  };
+  button.onclick = e => {
+    if (e.pointerType==='touch' && !e.isPrimary && fingers.size) return;
+    if (canPick()) pickBottle();
+    else armShot();
+  };
+}
 const difficulty = byId('level');
 const settings = byId('settings');
 const modes = {
@@ -414,7 +429,7 @@ const modes = {
   classic: ['Classic','First to seven. No bumpers or special shots.']
 };
 const difficulties = [
-  ['Casual','Slower serves and a more forgiving opponent.'],
+  ['Casual','Gentler serves, a dotted aim guide and a slower opponent.'],
   ['Club','Medium speed and balanced CPU reactions.'],
   ['Pro','Fast serves and the quickest CPU reactions.']
 ];
@@ -587,7 +602,10 @@ function toggle() {
     if (jackpot()) vx -= tableIndex*17;
     if (tour()) vx = -355-stage*25;
     if (duel()) vx = (scores[0]+scores[1])%2 ? 410 : -410;
-    vy = (Math.random() < .5 ? -1 : 1) * (90 + Math.random() * 90);
+    // A slower forward serve also needs less lateral drift for new players.
+    const casualServe = !duel() && !tour() && difficultyIndex===0;
+    vy = (Math.random() < .5 ? -1 : 1) *
+      (casualServe ? 80 + Math.random()*50 : 90 + Math.random()*90);
   }
   show('playing');
 }
@@ -669,16 +687,15 @@ function step(dt) {
   if (trail.length > 20) trail.pop();
   const previous = x;
   if(!reduced.matches) spin += vx*dt/58;
-  if (curve && x >= 400) {
+  // A curve can miss the bottle. Keep it moving toward the goal even
+  // after it passes the paddle face, including after a wall bounce.
+  const bend = curve || bossCurve;
+  const forward = curve ? 1 : -1;
+  if (bend && (x-400)*forward >= 0) {
     const speed = Math.hypot(vx, vy);
-    const heading = Math.atan2(vy, vx) + curve * speed * dt * .0026;
-    vx = speed * Math.cos(heading);
-    vy = speed * Math.sin(heading);
-  }
-  if (bossCurve && x<=400) {
-    const speed = Math.hypot(vx,vy);
-    const heading = Math.atan2(vy,-vx)+bossCurve*speed*dt*.0024;
-    vx = -speed*Math.cos(heading);
+    const turn = bend * speed * dt * (curve ? .0026 : .0024);
+    const heading = clamp(Math.atan2(vy, forward*vx) + turn, -1.18, 1.18);
+    vx = forward*speed*Math.cos(heading);
     vy = speed*Math.sin(heading);
   }
   x += vx * dt;
@@ -906,6 +923,31 @@ chooseRoom(room);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let phase=0, spin=0;
 
+// Show the opening trajectory only. Skip tables with moving obstacles
+// and hide the line if a live bumper could redirect the serve.
+function drawServeGuide() {
+  if (difficultyIndex!==0 || duel() || tour() || rally || pops || vx>=0 || x<=85) return;
+  if (jackpot() && (tableIndex===1 || tableIndex===4)) return;
+  const face=48+radius;
+  const slope=vy/vx;
+  for (let px=face; jackpot() && px<x; px+=8) {
+    const py=y+(px-x)*slope;
+    if (bumpers.some(([cx,cy],i)=>powered(i) &&
+      Math.hypot(px-cx,py-cy)<radius+32)) return;
+  }
+  ctx.save();
+  ctx.strokeStyle='#89f6ffc0';
+  ctx.lineWidth=2;
+  ctx.setLineDash([3,9]);
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.lineTo(face,y+(face-x)*slope);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  circle(face,y+(face-x)*slope,8);
+  ctx.restore();
+}
+
 function draw(){
   // Keep the horizon upright. Crop the wings of the club in tall view.
   ctx.setTransform(2,0,0,2,0,0);
@@ -953,6 +995,7 @@ function draw(){
     }
   }
   if (jackpot()) drawTable();
+  if (!idle) drawServeGuide();
   if (tour()) drawTour();
   // Feedback follows the silhouette instead of obscuring the collision area.
   const ready = funk && charge===3 && state!=='over';
