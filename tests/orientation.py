@@ -1,11 +1,12 @@
 """Run against the local static server on port 3070 with Python Playwright."""
+import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/chromium')
     p=b.new_page(has_touch=True,viewport={'width':390,'height':844})
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
-    p.goto('http://127.0.0.1:3070/')
+    p.goto(os.getenv('GAME_URL','http://127.0.0.1:3070/'))
     c=p.context.new_cdp_session(p)
     def touch(kind,*points):
         r=p.locator('#game').bounding_box()
@@ -50,6 +51,8 @@ with sync_playwright() as pw:
     for name in ['classic','wars','jackpot','tour','funk','duel']:
         p.tap('#mode')
         p.locator('#choices button').nth(['jackpot','tour','wars','duel','funk','classic'].index(name)).tap()
+        if name=='wars':
+            p.tap('#choices button:has-text("Freeze")')
         p.keyboard.press('Space')
         p.keyboard.down('ArrowRight')
         p.wait_for_timeout(120)

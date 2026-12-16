@@ -53,6 +53,15 @@ const jackpot = () => mode.value === 'jackpot';
 const wars = () => mode.value === 'wars';
 const opponent = () => duel() ? 'P2' : tour() ? bosses[stage].name : 'CPU';
 const powers = ['Curve','Freeze','Rocket'];
+const bottleNames = ['VIP','Ice','24K'];
+const effects = [
+  'Bend the ball after midfield. Hit with either tip to aim.',
+  'Stop the CPU for 0.8 seconds. Aim away from its bottle.',
+  'Launch a fiery return at maximum speed. Use the tips for a sharp angle.'
+];
+const canPick = () => wars() && state==='ready' && !scores.some(Boolean);
+const shotName = () => powers[wars() ? power : 0];
+let rocket = false;
 let power = 0, frozen = 0, shield = false;
 let secondPointer = null;
 const fingers = new Map();
@@ -118,12 +127,12 @@ function updatePanel() {
   byId('away').textContent = opponent();
   byId('goal').textContent = tour() ? bosses[stage].city : jackpot() ? 'Lv '+(tableIndex+1)+'/5' : 'First to 7';
   help.textContent = duel() ? 'P1 W/S · P2 ↑/↓ · Drag your half · Space to serve'
-    : wars() ? 'Tap bottle name before serving · 3 returns charge X'
+    : funk ? 'Return 3 shots · Tap the meter or press X · Hit to fire'
     : jackpot() ? 'Hit bumpers for up to 3× points · W/S or drag · Space to serve'
     : soloHelp;
   if (portrait) {
     help.textContent = duel() ? 'P1 bottom · A/D · P2 top · ←/→ · Drag your half'
-      : wars() ? 'Pick a bottle · Drag sideways · 3 returns charge X'
+      : funk ? 'Drag sideways · Return 3 shots · Tap the meter to arm'
       : 'Drag sideways or use ← → · Space to serve';
   }
   canvas.setAttribute('aria-label',help.textContent);
@@ -352,30 +361,48 @@ function drawTour(){
 function updateGroove() {
   shot.style.setProperty('--charge', charge * 100 / 3 + '%');
   shot.style.visibility = funk || jackpot() ? 'visible' : 'hidden';
-  shot.disabled = charge < 3 || state === 'over';
-  shot.textContent = armed ? 'Armed ✓' : charge === 3 ? 'Curve · X' : 'Funk ' + charge + '/3';
-  if (wars()) {
-    shot.disabled = charge < 3 && (state !== 'ready' || scores.some(Boolean));
-    shot.textContent = armed ? 'Armed ✓' : powers[power] + (charge===3 ? ' X' : !shot.disabled ? ' ↻' : ' '+charge+'/3');
+  const full = funk && charge===3 && state!=='over';
+  shot.disabled = !full && !canPick();
+  shot.classList.toggle('primed',full && armed);
+  shot.setAttribute('aria-pressed', String(full && armed));
+  if (jackpot()) {
+    shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot')+' · ♥'+continues;
+  } else if (funk) {
+    const action = canPick() ? 'Bottle ▾' : full ? (armed ? 'Armed ✓' : 'Tap / X') : charge+'/3';
+    shot.textContent = shotName() + (full || canPick() ? '\n' : ' ') + action;
   }
-  if (jackpot()) shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot')+' · ♥'+continues;
   shot.setAttribute('aria-label',shot.textContent);
-  shot.setAttribute('aria-pressed', String(armed));
-
+  const status = byId('powerStatus');
+  status.hidden = !full || state!=='playing';
+  status.textContent = armed ? 'Armed ✓\nHit to fire' : 'Ready!\nTap '+shotName()+' or X';
 }
 
 function armShot() {
-  if (wars() && state==='ready' && !scores.some(Boolean)) {
-    power = (power+1)%3;
-    updateGroove();
-    return;
-  }
-  if (!funk || shot.disabled) return;
+  if (!funk || charge!==3 || state==='over') return;
   armed = !armed;
   if (armed) tone(880);
   updateGroove();
+  if (state==='ready') byId('banner').querySelector('small').textContent =
+    shotName()+(armed?' armed · Hit to fire':' ready · Tap meter or X');
 }
-shot.onclick = armShot;
+
+function pickBottle() {
+  byId('menuTitle').textContent='Choose your bottle';
+  byId('menuNote').textContent='Make 3 returns to charge. Tap the meter or press X, then hit the ball to fire.';
+  byId('choices').replaceChildren();
+  powers.forEach((name,i)=>addChoice(bottleNames[i]+' · '+name,effects[i],i===power,()=>{
+    power=i;
+    settings.close();
+    prepare('Your serve');
+  }));
+  const other=byId('otherMenu');
+  other.textContent='Game mode';
+  other.onclick=()=>openSettings(mode);
+  byId('closeMenu').textContent='Keep '+shotName();
+  if (!settings.open) settings.showModal();
+  byId('choices').children[power].focus();
+}
+shot.onclick = () => canPick() ? pickBottle() : armShot();
 const difficulty = byId('level');
 const settings = byId('settings');
 const modes = {
@@ -430,8 +457,9 @@ function openSettings(picker) {
         mode.value = key;
         funk = tour() || wars() || key === 'funk';
         refreshPickers();
-        settings.close();
         resetGame();
+        if (wars()) pickBottle();
+        else settings.close();
       };
       addChoice(name,description,key===mode.value,()=>{
         if (key===mode.value) return settings.close();
@@ -489,6 +517,7 @@ function prepare(message) {
     positionPins(0);
   }
   player = cpu = target = y = 250;
+  rocket = false;
   curve = 0;
   x = 400;
   pointer = null;
@@ -517,7 +546,10 @@ function prepare(message) {
     if(nextStage!==null) byId('action').textContent = nextStage ? 'Next city' : 'New tour';
   } else {
     const intro = !scores.some(Boolean);
-    if(tour() && intro) show('ready',bosses[stage].name,bosses[stage].move);
+    if (wars() && intro) show('ready',bottleNames[power]+' · '+shotName(),'3 returns · Tap meter or X · Hit to fire');
+    else if (mode.value==='funk' && intro) show('ready','Funk','3 returns charge Curve · Tap meter or X to arm');
+    else if (funk && charge===3) show('ready',message,shotName()+(armed?' armed · Hit to fire':' ready · Tap meter or X'));
+    else if(tour() && intro) show('ready',bosses[stage].name,bosses[stage].move);
     else if(jackpot() && intro) show('ready',message,table().rule);
     else show('ready', message, 'Space or tap to serve');
   }
@@ -547,6 +579,7 @@ function toggle() {
     const advancing = nextStage !== null;
     resetGame();
     if (advancing) return;
+    if (wars()) return pickBottle();
   }
   if (state === 'ready') {
     tone(520);
@@ -566,6 +599,7 @@ function rebound(offset, direction) {
   const speed = Math.min(950, Math.hypot(vx, vy) * 1.1);
   vx = direction * speed * Math.cos(angle);
   vy = speed * Math.sin(angle);
+  rocket = false;
   curve = 0;
   bossCurve = 0;
   if (tour() && direction < 0) bossReturn(speed);
@@ -574,6 +608,7 @@ function rebound(offset, direction) {
       if (wars() && power===1) {
         frozen=.8;
       } else if (wars() && power===2) {
+        rocket = true;
         vx *= 950/speed;
         vy *= 950/speed;
       } else {
@@ -613,7 +648,10 @@ function step(dt) {
     cpu = clamp(secondPointer ?? cpu + dir*625*dt,half,500-half);
   } else if (frozen>0) {
     frozen -= dt;
-    if (frozen<=0) updateGroove();
+    if (frozen<=0) {
+      reaction=0;
+      updateGroove();
+    }
   } else {
     const level = difficultyIndex;
     reaction -= dt;
@@ -913,16 +951,12 @@ function draw(){
       ctx.fillRect(i*12.5+2,500-height,8,height);
       ctx.fillRect(i*12.5+2,0,8,height);
     }
-    if (armed || charge === 3) {
-      ctx.strokeStyle='#ffdc71';
-      ctx.lineWidth=2;
-      ctx.strokeRect(10,player-57,44,114);
-      ctx.lineWidth=1;
-    }
   }
   if (jackpot()) drawTable();
   if (tour()) drawTour();
-  bottle(32,player,cyan);
+  // Feedback follows the silhouette instead of obscuring the collision area.
+  const ready = funk && charge===3 && state!=='over';
+  bottle(32,player,ready ? (armed?'#ff80db':'#ffda74') : cyan);
   bottle(768,cpu,frozen>0?'#e1fbff':pink);
   if (frozen>0) {
     ctx.save();
@@ -969,7 +1003,7 @@ function draw(){
   }
   trail.forEach(([tx,ty],i)=>{
     ctx.globalAlpha=.4*(1-i/trail.length);
-    circle(tx,ty,radius*(1-i/trail.length),curve ? "hsl("+i*16+" 100% 65%)" : vx>0?cyan:pink);
+    circle(tx,ty,radius*(1-i/trail.length),curve || bossCurve ? "hsl("+i*16+" 100% 65%)" : rocket ? (i<7?"#ffe378":"#ff5226") : vx>0?cyan:pink);
   });
   ctx.globalAlpha=1;
   money(x,y);
@@ -1042,7 +1076,11 @@ window.addEventListener('keydown', e => {
     keys.add(k);
   }
 });
-window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('keyup', e => {
+  // A focused button can also generate a click on Space release.
+  if (!settings.open && e.key === ' ') e.preventDefault();
+  keys.delete(e.key.toLowerCase());
+});
 function releaseControls() {
   keys.clear();
   fingers.clear();
