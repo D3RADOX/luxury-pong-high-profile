@@ -28,8 +28,36 @@ venue.onclick = () => {
   venue.blur();
 };
 
+const shot = byId('shot');
+const mode = byId('mode');
+let funk = true, charge = 0, armed = false, curve = 0;
+
+function updateGroove() {
+  shot.style.setProperty('--charge', charge * 100 / 3 + '%');
+  shot.style.visibility = funk ? 'visible' : 'hidden';
+  shot.disabled = charge < 3 || state === 'over';
+  shot.textContent = armed ? 'Armed ✓' : charge === 3 ? 'Curve · X' : 'Funk ' + charge + '/3';
+  shot.setAttribute('aria-pressed', String(armed));
+  mode.disabled = state === 'playing' || state === 'paused' || (state === 'ready' && scores.some(Boolean));
+}
+
+function armShot() {
+  if (!funk || shot.disabled) return;
+  armed = !armed;
+  if (armed) tone(880);
+  updateGroove();
+}
+shot.onclick = armShot;
+mode.onclick = () => {
+  funk = !funk;
+  mode.textContent = funk ? 'Funk ♪' : 'Classic';
+  mode.setAttribute('aria-pressed', String(funk));
+  resetGame();
+};
+
 function show(next, title = '', hint = '') {
   state = next;
+  updateGroove();
   venue.disabled = !unlocked || next === 'playing';
   byId('banner').innerHTML = title ? title + '<small>' + hint + '</small>' : '';
   byId('action').textContent = {ready:'Serve', playing:'Pause', paused:'Resume', over:'Rematch'}[next];
@@ -38,6 +66,7 @@ function show(next, title = '', hint = '') {
 
 function prepare(message) {
   player = cpu = target = y = 250;
+  curve = 0;
   x = 400;
   pointer = null;
   reaction = flash = rally = trail.length = 0;
@@ -59,6 +88,8 @@ function prepare(message) {
 }
 
 function resetGame() {
+  armed = false;
+  charge = 0;
   scores = [0, 0];
   prepare('Your serve');
 }
@@ -80,6 +111,21 @@ function rebound(offset, direction) {
   const speed = Math.min(950, Math.hypot(vx, vy) * 1.1);
   vx = direction * speed * Math.cos(angle);
   vy = speed * Math.sin(angle);
+  curve = 0;
+  if (funk && direction > 0) {
+    if (armed) {
+      // Start flat, then bend toward the chosen corner after midfield.
+      curve = Math.sign(offset) || (cpu >= 250 ? -1 : 1);
+      vx = Math.max(640, speed);
+      vy = 0;
+      charge = 0;
+      armed = false;
+      [330, 495, 660, 990].forEach((hz,i) => tone(hz,.13,i*.055,.08));
+    } else if (charge < 3) {
+      if (++charge === 3) tone(990,.2,.1);
+    }
+    updateGroove();
+  }
   impact = [x, y];
   if (direction > 0) aim = (Math.random() - .5) * 46;
   flash = .4;
@@ -109,11 +155,18 @@ function step(dt) {
   if (trail.length > 20) trail.pop();
   const previous = x;
   if(!reduced.matches) spin += vx*dt/58;
+  if (curve && x >= 400) {
+    const speed = Math.hypot(vx, vy);
+    const heading = Math.atan2(vy, vx) + curve * speed * dt * .0026;
+    vx = speed * Math.cos(heading);
+    vy = speed * Math.sin(heading);
+  }
   x += vx * dt;
   y += vy * dt;
   if (y < radius || y > 500 - radius) {
     y = clamp(y, radius, 500 - radius);
     vy *= -1;
+    curve *= -1;
     tone(800,.045);
   }
   // Only the incoming crossing counts. A missed shot stays missed.
@@ -344,6 +397,22 @@ function draw(){
     ctx.fillStyle='#ffffff44';
     for(let i=6;i<500;i+=18) ctx.fillRect(399,i,2,9);
   }
+  if (funk) {
+    // Equalizer rails rise with charge and ripple on the beat.
+    for (let i=0; i<64; i++) {
+      const wave = reduced.matches ? .5 : .5 + .5*Math.sin(i*.52 + phase*5);
+      const height = 2 + wave*(4 + charge*4 + (curve ? 16 : 0));
+      ctx.fillStyle = curve || armed ? '#ffdf77' : i < 32 ? '#45ecff99' : '#ff4eab99';
+      ctx.fillRect(i*12.5+2,500-height,8,height);
+      ctx.fillRect(i*12.5+2,0,8,height);
+    }
+    if (armed || charge === 3) {
+      ctx.strokeStyle='#ffdc71';
+      ctx.lineWidth=2;
+      ctx.strokeRect(10,player-57,44,114);
+      ctx.lineWidth=1;
+    }
+  }
   bottle(32,player,cyan);
   bottle(768,cpu,pink);
   if(idle){
@@ -379,7 +448,7 @@ function draw(){
   }
   trail.forEach(([tx,ty],i)=>{
     ctx.globalAlpha=.4*(1-i/trail.length);
-    circle(tx,ty,radius*(1-i/trail.length),vx>0?cyan:pink);
+    circle(tx,ty,radius*(1-i/trail.length),curve ? "hsl("+i*16+" 100% 65%)" : vx>0?cyan:pink);
   });
   ctx.globalAlpha=1;
   money(x,y);
@@ -390,6 +459,21 @@ let nextBeat = 0, beat = 0;
 function soundtrack() {
   if (!audio || state !== 'playing' || sound.ariaPressed === 'false') return;
   if (audio.currentTime < nextBeat) return;
+  if (funk) {
+    const line = [110, 0, 165, 220, 0, 98, 147, 0, 87, 175, 0, 131, 98, 0, 147, 196];
+    if (line[beat]) tone(line[beat], .18, 0, .09);
+    if (beat % 4 === 0) tone(75, .16, 0, .13);
+    if (charge >= 1 && beat % 4 === 2) tone(3200, .04, 0, .022);
+    if (charge >= 2 && [3,6,11,14].includes(beat)) {
+      const root = beat < 8 ? 220 : 196;
+      for (const ratio of [1,1.2,1.5]) tone(root*ratio,.1,0,.034,1);
+    }
+    if (charge === 3 && beat % 2) tone(beat < 8 ? 660 : 587,.07,.04,.03,1);
+    beat = (beat + 1) % 16;
+    nextBeat = audio.currentTime + 15 / (110 + Math.min(10,rally)*2);
+    return;
+  }
+  beat %= 8;
   const bass = [110,165,110,131,87,131,98,147];
   if (beat % 2 === 0 || rally >= 3) tone(bass[beat], .22, 0, .07);
   if (rally >= 5 && beat % 2) tone(bass[beat]*4, .09, .1, .035);
@@ -398,7 +482,7 @@ function soundtrack() {
 }
 let audio;
 const sound = byId('sound');
-function tone(hz, duration=.08, delay=0, volume=.15) {
+function tone(hz, duration=.08, delay=0, volume=.15, slide=.66) {
   if(!window.AudioContext || sound.ariaPressed==='false') return;
   audio ??= new AudioContext();
   if(audio.state==='suspended') audio.resume();
@@ -406,7 +490,7 @@ function tone(hz, duration=.08, delay=0, volume=.15) {
   const osc=audio.createOscillator(), gain=audio.createGain();
   osc.type='triangle';
   osc.frequency.setValueAtTime(hz,start);
-  osc.frequency.exponentialRampToValueAtTime(hz*.66,start+duration);
+  osc.frequency.exponentialRampToValueAtTime(hz*slide,start+duration);
   gain.gain.setValueAtTime(volume,start);
   gain.gain.exponentialRampToValueAtTime(.001,start+duration);
   osc.connect(gain).connect(audio.destination);
@@ -425,6 +509,7 @@ byId('reset').onclick = resetGame;
 byId('level').onchange = e => e.target.blur();
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if (k === 'x' && !e.repeat) armShot();
   if (e.target.tagName === 'SELECT' && !['w','s'].includes(k)) return;
   if (!['w','s','arrowup','arrowdown',' '].includes(k)) return;
   e.preventDefault();

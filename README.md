@@ -15,3 +15,9 @@ Difficulty sets the serve speed and CPU response. Each return adds 10% speed up 
 Canvas draws the nightclub, champagne bottles and spinning cash ball. Sweeping lights, spin, impact bursts and confetti respect reduced-motion preferences. The bass loop speeds up with each return. Sound toggles music and effects together.
 
 Win a match to unlock Sky Lounge and a platinum bottle. A second victory unlocks Gold Palace and the 24K bottle. Use the venue button between points or while paused to change sets. Unlocks are saved in the current browser when local storage is available.
+
+## Funk mode
+
+Every three returns you make fill the meter, even across points. Press X or tap Curve to arm your next return. Press again to cancel. Hit with the top of the bottle to bend upward after midfield, or the bottom to bend downward. The groove gains percussion and chord accents as you charge.
+
+Before serving the first point, tap Funk to switch to Classic. Reset clears your score and meter and unlocks the mode switch.
