@@ -30,28 +30,276 @@ venue.onclick = () => {
 
 const shot = byId('shot');
 const mode = byId('mode');
-let funk = true, charge = 0, armed = false, curve = 0;
+let funk = false, charge = 0, armed = false, curve = 0;
+
+const bosses = [
+  {city:'Miami', name:'Coral', move:'Banks off the rails', hue:325},
+  {city:'Vegas', name:'Ace', move:'Alternates fast and slow', hue:36},
+  {city:'Tokyo', name:'Echo', move:'Aims away from you', hue:190},
+  {city:'Dubai', name:'Midas', move:'Predicts your shots', hue:48},
+  {city:'Ibiza', name:'Nova', move:'Fires a bend every second return', hue:270}
+];
+let stage = 0;
+try {
+  const savedStage = Number(localStorage.getItem('midnight-tour'));
+  if (bosses[savedStage]) stage = savedStage;
+} catch {}
+let nextStage = null;
+let bossHits = 0, bossCurve = 0;
+const tour = () => mode.value === 'tour';
+const duel = () => mode.value === 'duel';
+const jackpot = () => mode.value === 'jackpot';
+const wars = () => mode.value === 'wars';
+const opponent = () => duel() ? 'P2' : tour() ? bosses[stage].name : 'CPU';
+const powers = ['Curve','Freeze','Rocket'];
+let power = 0, frozen = 0, shield = false;
+let secondPointer = null;
+const fingers = new Map();
+const bumpers = [[295,105],[505,395],[505,105],[295,395]];
+let pops = 0;
+let multiplier = 1, lit = -1, glow = 0, prize = '';
+const help = byId('help');
+const soloHelp = help.textContent;
+
+function updatePanel() {
+  byId('home').textContent = duel() ? 'P1' : 'You';
+  byId('away').textContent = opponent();
+  byId('goal').textContent = tour() ? bosses[stage].city : 'First to 7';
+  help.textContent = duel() ? 'P1 W/S · P2 ↑/↓ · Drag your half · Space to serve'
+    : wars() ? 'Tap bottle name before serving · 3 returns charge X'
+    : jackpot() ? 'Hit bumpers for up to 3× points · W/S or drag · Space to serve'
+    : soloHelp;
+}
+
+function bossReturn(speed) {
+  bossHits++;
+  if (stage === 0) vy = (y > 250 ? -1 : 1)*speed*.78;
+  if (stage === 1) {
+    const pace = bossHits % 2 ? 1.24 : .76;
+    vx *= pace;
+    vy *= pace;
+  }
+  if (stage === 2) vy = (player > 250 ? -1 : 1)*speed*.55;
+  if (stage === 4 && bossHits % 2 === 0) {
+    bossCurve = player > 250 ? -1 : 1;
+    vy = 0;
+  }
+  if (stage !== 1) vx = -Math.sqrt(speed*speed-vy*vy);
+  const limit = Math.min(1,950/Math.hypot(vx,vy));
+  vx *= limit;
+  vy *= limit;
+}
+
+// Reflect about the bumper normal, then enforce a minimum horizontal speed
+// so the ball can't stay trapped on a vertical line.
+function pinball(dt) {
+  glow -= dt;
+  // Open the table after four consecutive pops until a bottle returns it.
+  if (pops >= 4) return;
+  for (const [i,[cx,cy]] of bumpers.entries()) {
+    const dx=x-cx, dy=y-cy, distance=Math.hypot(dx,dy);
+    if (distance >= 28+radius || !distance) continue;
+    const nx=dx/distance, ny=dy/distance;
+    const dot=vx*nx+vy*ny;
+    if (dot >= 0) continue;
+    x=cx+nx*(28+radius);
+    y=cy+ny*(28+radius);
+    vx-=2*dot*nx;
+    vy-=2*dot*ny;
+    const speed=Math.min(950,Math.hypot(vx,vy)*1.05);
+    vy=clamp(vy,-speed*.9,speed*.9);
+    vx=(vx<0?-1:1)*Math.sqrt(speed*speed-vy*vy);
+    multiplier=Math.min(3,multiplier+1);
+    pops++;
+    lit=i;
+    glow=.65;
+    const roll=Math.random();
+    if (roll<.33) { shield=true; prize='SAVE'; }
+    else if (roll<.66) { frozen=.55; prize='ICE'; }
+    else { multiplier=3; prize='MAX'; }
+    updateGroove();
+    [784,988,1175].forEach((hz,j)=>tone(hz,.18,j*.055,.085,1));
+  }
+}
+
+function drawTable(){
+  ctx.save();
+  ctx.textAlign='center';
+  ctx.font='bold 23px monospace';
+  if (pops>=4) ctx.globalAlpha=.21;
+  for(const [i,[cx,cy]] of bumpers.entries()){
+    const color = i<2 ? '#ff538d' : '#43efff';
+    const active = i===lit && glow>0;
+    ctx.shadowColor=color;
+    ctx.shadowBlur=active ? 36 : 14;
+    circle(cx,cy,28,color);
+    ctx.shadowBlur=0;
+    circle(cx,cy,25,'#1d092b');
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6+phase;
+      circle(cx+21*Math.cos(a),cy+21*Math.sin(a),1.6,'#fff0ae');
+    }
+    circle(cx,cy,17,active ? '#fff7ce' : color);
+    ctx.fillStyle='#280c2a';
+    ctx.fillText('★',cx,cy+8);
+    if(active){
+      ctx.fillStyle='#fff5ac';
+      ctx.fillText(prize,cx,cy+(cy<250?55:-40));
+    }
+  }
+  ctx.globalAlpha=1;
+  if(shield){
+    ctx.fillStyle='#84ffb6';
+    ctx.fillRect(5,0,4,500);
+  }
+  ctx.restore();
+}
+
+// Each stop has a different silhouette behind the playing surface.
+function cityLights() {
+  const layer=document.createElement('canvas');
+  layer.width=1600;
+  layer.height=1000;
+  const g=layer.getContext('2d');
+  g.scale(2,2);
+  const sky=g.createLinearGradient(0,0,0,260);
+  sky.addColorStop(0,'#090624');
+  sky.addColorStop(1,['#ff6196','#612372','#2169a4','#f8a443','#8051d8'][stage]);
+  g.fillStyle=sky;
+  g.fillRect(0,0,800,260);
+  for(let i=0;i<130;i++){
+    g.fillStyle='#ffefcc';
+    g.fillRect(Math.random()*800,Math.random()*192,1.5,1.5);
+  }
+  g.fillStyle=['#ffaa65','#ff7dde','#ff426b','#fff3be','#affaff'][stage];
+  g.beginPath();
+  g.arc(400,121,58,0,Math.PI*2);
+  g.fill();
+  if(stage===0 || stage===4){
+    g.fillStyle='#171340';
+    g.fillRect(0,183,800,77);
+    for(let i=0;i<120;i++){
+      g.fillStyle=i%2?'#e597d577':'#41e1ff77';
+      g.fillRect(Math.random()*800,184+Math.random()*74,Math.random()*40,2);
+    }
+  }
+  for(const side of [0,1]){
+    g.save();
+    if(side){ g.translate(800,0); g.scale(-1,1); }
+    g.fillStyle='#110928';
+    if(stage===0){
+      for(const x of [124,221]){
+        g.save();
+        g.translate(x,260);
+        g.scale(x===124?1:.67,x===124?1:.67);
+        g.fill(new Path2D('M-11 0 Q25 -92 1 -175 Q40 -105 10 0Z'));
+        g.translate(3,-170);
+        for(let j=0;j<8;j++){
+          g.rotate(.78);
+          g.fill(new Path2D('M0 0 Q50 -50 86 4 Q53 -15 0 0Z'));
+        }
+        g.restore();
+      }
+    } else if(stage===4){
+      g.fill(new Path2D('M0 260V183L130 113L170 158L238 140L327 226L400 260Z'));
+      for(let i=0;i<13;i++){
+        const y=167+Math.random()*53;
+        g.fillStyle='#b5c5fd';
+        g.fillRect(60+i*15,y,21,31);
+        g.fillStyle='#353778';
+        g.fillRect(64+i*15,y+6,6,8);
+      }
+    } else {
+      for(let i=0;i<16;i++){
+        const h=32+Math.random()*88;
+        g.fillStyle='#120f31';
+        g.fillRect(i*25,260-h,24,h);
+        g.fillStyle='#ffb476';
+        for(let j=0;j<h-10;j+=8)g.fillRect(i*25+4,266-h+j,4+Math.random()*14,2);
+      }
+      if(stage===1){
+        g.strokeStyle='#ffdd80';
+        g.lineWidth=3;
+        g.beginPath();
+        g.arc(170,126,76,0,Math.PI*2);
+        g.stroke();
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          const x=170+76*Math.cos(a),y=126+76*Math.sin(a);
+          g.beginPath();g.moveTo(170,126);g.lineTo(x,y);g.stroke();
+          g.fillStyle=i%2?'#ff629c':'#fff7ba';
+          g.fillRect(x-5,y-5,10,10);
+        }
+      } else if(stage===2){
+        g.fillStyle='#0a0b24';
+        for(let i=0;i<4;i++){
+          g.save();
+          g.translate(165,212-i*40);
+          g.scale(1-i*.14,1);
+          g.fillRect(-40,-16,80,64);
+          g.fill(new Path2D('M-84 0 Q-30 -5 0 -50 Q30 -5 84 0 L55 8 H-55Z'));
+          g.fillStyle='#ff6278';g.fillRect(-58,4,116,3);
+          g.restore();
+        }
+      } else {
+        for(let i=0;i<9;i++){
+          g.fillStyle='#160e28';
+          g.fillRect(124+i*5,235-i*25,87-i*10,27);
+          g.fillStyle='#ffc276';
+          g.fillRect(127+i*5,235-i*25,81-i*10,2);
+        }
+      }
+    }
+    g.restore();
+  }
+  return layer;
+}
+
+let skyline;
+function drawTour(){
+  const boss=bosses[stage];
+  ctx.save();
+  ctx.globalCompositeOperation='color';
+  ctx.fillStyle='hsl('+boss.hue+' 90% 57%)';
+  ctx.fillRect(0,0,800,500);
+  ctx.globalCompositeOperation='source-over';
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff6d8';
+  ctx.font='bold 15px monospace';
+  ctx.fillText('★ '+ (stage+1) +' / 5   '+boss.city.toUpperCase()+'   •   '+boss.name.toUpperCase()+' ★',400,37);
+  ctx.restore();
+}
 
 function updateGroove() {
   shot.style.setProperty('--charge', charge * 100 / 3 + '%');
-  shot.style.visibility = funk ? 'visible' : 'hidden';
+  shot.style.visibility = funk || jackpot() ? 'visible' : 'hidden';
   shot.disabled = charge < 3 || state === 'over';
   shot.textContent = armed ? 'Armed ✓' : charge === 3 ? 'Curve · X' : 'Funk ' + charge + '/3';
+  if (wars()) {
+    shot.disabled = charge < 3 && (state !== 'ready' || scores.some(Boolean));
+    shot.textContent = armed ? 'Armed ✓' : powers[power] + (charge===3 ? ' X' : !shot.disabled ? ' ↻' : ' '+charge+'/3');
+  }
+  if (jackpot()) shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot');
+  shot.setAttribute('aria-label',shot.textContent);
   shot.setAttribute('aria-pressed', String(armed));
   mode.disabled = state === 'playing' || state === 'paused' || (state === 'ready' && scores.some(Boolean));
 }
 
 function armShot() {
+  if (wars() && state==='ready' && !scores.some(Boolean)) {
+    power = (power+1)%3;
+    updateGroove();
+    return;
+  }
   if (!funk || shot.disabled) return;
   armed = !armed;
   if (armed) tone(880);
   updateGroove();
 }
 shot.onclick = armShot;
-mode.onclick = () => {
-  funk = !funk;
-  mode.textContent = funk ? 'Funk ♪' : 'Classic';
-  mode.setAttribute('aria-pressed', String(funk));
+mode.onchange = () => {
+  mode.blur();
+  funk = tour() || wars() || mode.value==='funk';
   resetGame();
 };
 
@@ -61,10 +309,16 @@ function show(next, title = '', hint = '') {
   venue.disabled = !unlocked || next === 'playing';
   byId('banner').innerHTML = title ? title + '<small>' + hint + '</small>' : '';
   byId('action').textContent = {ready:'Serve', playing:'Pause', paused:'Resume', over:'Rematch'}[next];
-  byId('level').disabled = next !== 'ready' || scores.some(Boolean);
+  byId('level').disabled = tour() || duel() || next !== 'ready' || scores.some(Boolean);
 }
 
 function prepare(message) {
+  secondPointer = null;
+  fingers.clear();
+  frozen = glow = bossCurve = bossHits = 0;
+  shield = false;
+  pops = 0;
+  multiplier = 1;
   player = cpu = target = y = 250;
   curve = 0;
   x = 400;
@@ -76,48 +330,78 @@ function prepare(message) {
   if (scores.includes(7)) {
     const won = scores[0] === 7;
     let hint = 'Space for a rematch';
-    if (won && unlocked < rooms.length - 1) {
+    if (won && !duel() && unlocked < rooms.length - 1) {
       chooseRoom(++unlocked);
       try { localStorage.setItem('bottle-service-tier', unlocked); } catch {}
       hint = rooms[room] + ' + ' + (room === 1 ? 'platinum' : 'gold') + ' bottle unlocked';
     }
-    show('over', won ? 'Victory' : 'CPU wins', hint);
+    let title = won ? (duel() ? 'P1 wins' : 'Victory') : opponent() + ' wins';
+    if(tour() && won){
+      const final = stage===bosses.length-1;
+      nextStage = final ? 0 : stage+1;
+      title = final ? 'Tour champion' : bosses[stage].city+' cleared';
+      hint = final ? 'All five crowns · Play again' : 'Next stop · '+bosses[nextStage].city;
+      try { localStorage.setItem('midnight-tour',nextStage); } catch {}
+    }
+    show('over',title,hint);
+    if(nextStage!==null) byId('action').textContent = nextStage ? 'Next city' : 'New tour';
   } else {
-    show('ready', message, 'Space or tap to serve');
+    const intro = !scores.some(Boolean);
+    if(tour() && intro) show('ready',bosses[stage].name,bosses[stage].move);
+    else show('ready', message, intro && jackpot() ? 'Hit the stars · Win up to 3×' : 'Space or tap to serve');
   }
 }
 
 function resetGame() {
+  if(nextStage!==null) stage=nextStage;
+  nextStage=null;
+  if (tour()) skyline=cityLights();
+  updatePanel();
   armed = false;
   charge = 0;
   scores = [0, 0];
-  prepare('Your serve');
+  prepare(jackpot() ? 'Jackpot' : duel() ? 'P1 serves' : 'Your serve');
 }
 
 function toggle() {
   if (state === 'playing') return show('paused', 'Paused', 'Space or tap to resume');
-  if (state === 'over') resetGame();
+  if (state === 'over') {
+    const advancing = nextStage !== null;
+    resetGame();
+    if (advancing) return;
+  }
   if (state === 'ready') {
     tone(520);
     vx = -[345,410,470][byId('level').selectedIndex];
+    if (tour()) vx = -355-stage*25;
+    if (duel()) vx = (scores[0]+scores[1])%2 ? 410 : -410;
     vy = (Math.random() < .5 ? -1 : 1) * (90 + Math.random() * 90);
   }
   show('playing');
 }
 
 function rebound(offset, direction) {
+  pops = 0;
   // Contact near either tip sends the ball up or down by up to 57 degrees.
   const angle = clamp(offset / half, -1, 1);
   const speed = Math.min(950, Math.hypot(vx, vy) * 1.1);
   vx = direction * speed * Math.cos(angle);
   vy = speed * Math.sin(angle);
   curve = 0;
+  bossCurve = 0;
+  if (tour() && direction < 0) bossReturn(speed);
   if (funk && direction > 0) {
     if (armed) {
-      // Start flat, then bend toward the chosen corner after midfield.
-      curve = Math.sign(offset) || (cpu >= 250 ? -1 : 1);
-      vx = Math.max(640, speed);
-      vy = 0;
+      if (wars() && power===1) {
+        frozen=.8;
+      } else if (wars() && power===2) {
+        vx *= 950/speed;
+        vy *= 950/speed;
+      } else {
+        curve = Math.sign(offset) || (cpu >= 250 ? -1 : 1);
+        vx = Math.max(640, speed);
+        vy = 0;
+      }
       charge = 0;
       armed = false;
       [330, 495, 660, 990].forEach((hz,i) => tone(hz,.13,i*.055,.08));
@@ -138,17 +422,26 @@ function rebound(offset, direction) {
 
 function step(dt) {
   if (state !== 'playing') return;
-  const direction = Number(keys.has('s') || keys.has('arrowdown')) -
-                    Number(keys.has('w') || keys.has('arrowup'));
+  const direction = Number(keys.has('s') || (!duel() && keys.has('arrowdown'))) -
+                    Number(keys.has('w') || (!duel() && keys.has('arrowup')));
   player = clamp(pointer ?? player + direction * 625 * dt, half, 500 - half);
-  const level = byId('level').selectedIndex;
-  reaction -= dt;
-  if (reaction <= 0) {
-    reaction = [.21, .125, .075][level];
-    target = vx > 0 ? y + vy * reaction * .65 + aim : 250;
+  if (duel()) {
+    const dir = Number(keys.has('arrowdown')) - Number(keys.has('arrowup'));
+    cpu = clamp(secondPointer ?? cpu + dir*625*dt,half,500-half);
+  } else if (frozen>0) {
+    frozen -= dt;
+    if (frozen<=0) updateGroove();
+  } else {
+    const level = byId('level').selectedIndex;
+    reaction -= dt;
+    if (reaction <= 0) {
+      reaction = tour() ? .19-stage*.028 : [.21,.125,.075][level];
+      const lookAhead = tour() && stage===3 ? .21 : reaction*.65;
+      target = vx > 0 ? y + vy*lookAhead + aim : 250;
+    }
+    const stride = (tour() ? 240+stage*50 : [235,350,475][level])*dt;
+    cpu = clamp(cpu+clamp(target-cpu,-stride,stride),half,500-half);
   }
-  const stride = [235, 350, 475][level] * dt;
-  cpu = clamp(cpu + clamp(target - cpu, -stride, stride), half, 500 - half);
 
   flash -= dt;
   trail.unshift([x,y]);
@@ -161,13 +454,29 @@ function step(dt) {
     vx = speed * Math.cos(heading);
     vy = speed * Math.sin(heading);
   }
+  if (bossCurve && x<=400) {
+    const speed = Math.hypot(vx,vy);
+    const heading = Math.atan2(vy,-vx)+bossCurve*speed*dt*.0024;
+    vx = -speed*Math.cos(heading);
+    vy = speed*Math.sin(heading);
+  }
   x += vx * dt;
   y += vy * dt;
   if (y < radius || y > 500 - radius) {
     y = clamp(y, radius, 500 - radius);
     vy *= -1;
     curve *= -1;
+    bossCurve *= -1;
     tone(800,.045);
+  }
+  if (jackpot()) {
+    pinball(dt);
+    if (shield && x<=radius && vx<0) {
+      shield=false;
+      vx=-vx;
+      tone(1200);
+      updateGroove();
+    }
   }
   // Only the incoming crossing counts. A missed shot stays missed.
   const left = vx < 0;
@@ -179,10 +488,11 @@ function step(dt) {
     rebound(offset, left ? 1 : -1);
   }
   if (x < -radius || x > 800 + radius) {
-    scores[x < 0 ? 1 : 0]++;
+    const scorer = x<0 ? 1 : 0;
+    scores[scorer] = Math.min(7,scores[scorer]+multiplier);
     const notes = x < 0 ? [330,220,165] : [440,554,660,880];
     notes.forEach((hz,i)=>tone(hz,.16,i*.075));
-    prepare(x < 0 ? 'CPU scores' : 'Your point');
+    prepare((scorer ? opponent() : duel() ? 'P1' : 'You') + ' +' + multiplier);
   }
 }
 
@@ -196,6 +506,7 @@ function circle(cx, cy, r, fill) {
 }
 
 function bottle(px, center, color) {
+  const skin = wars() ? power : room;
   ctx.save();
   ctx.translate(px,center);
   const glass = ctx.createLinearGradient(-16,0,16,0);
@@ -203,9 +514,9 @@ function bottle(px, center, color) {
   const shape = new Path2D('M-6 -55H6 V-29 Q6 -23 12 -17 Q16 -12 16 -5 V49 Q16 55 10 55 H-10 Q-16 55 -16 49 V-5 Q-16 -12 -12 -17 Q-6 -23 -6 -29Z');
   ctx.shadowColor=color;
   ctx.shadowBlur=25;
-  if (room && px < 400) {
-    glass.addColorStop(.45, room === 1 ? '#ffffff' : '#fff1ac');
-    glass.addColorStop(.72, room === 1 ? '#808dbc' : '#cb7210');
+  if (skin && px < 400) {
+    glass.addColorStop(.45, skin === 1 ? '#ffffff' : '#fff1ac');
+    glass.addColorStop(.72, skin === 1 ? '#808dbc' : '#cb7210');
   }
   ctx.fillStyle=glass;
   ctx.fill(shape);
@@ -227,7 +538,7 @@ function bottle(px, center, color) {
   ctx.font='bold 19px serif';
   ctx.fillText('♛',0,22);
   ctx.font='bold 8px serif';
-  ctx.fillText(px < 400 ? ['VIP','ICE','24K'][room] : 'VIP',0,30);
+  ctx.fillText(px < 400 ? ['VIP','ICE','24K'][skin] : 'VIP',0,30);
   ctx.restore();
 }
 
@@ -376,6 +687,7 @@ let phase=0, spin=0;
 
 function draw(){
   ctx.drawImage(scenery,0,0,800,500);
+  if (tour()) ctx.drawImage(skyline,0,0,800,500);
   for(const side of [-1,1]){
     const origin=400+side*312;
     const beam=ctx.createLinearGradient(0,0,0,300);
@@ -412,6 +724,12 @@ function draw(){
       ctx.strokeRect(10,player-57,44,114);
       ctx.lineWidth=1;
     }
+  }
+  if (jackpot()) drawTable();
+  if (tour()) drawTour();
+  if (frozen>0) {
+    ctx.fillStyle='#aaefff99';
+    ctx.fillRect(746,cpu-59,44,118);
   }
   bottle(32,player,cyan);
   bottle(768,cpu,pink);
@@ -528,17 +846,25 @@ window.addEventListener('blur', () => {
 });
 function move(e) {
   const rect = canvas.getBoundingClientRect();
-  pointer = (e.clientY - rect.top) * 500 / rect.height;
+  const pos = (e.clientY - rect.top) * 500 / rect.height;
+  if(fingers.get(e.pointerId)) secondPointer=pos;
+  else pointer=pos;
 }
 canvas.onpointerdown = e => {
   canvas.setPointerCapture(e.pointerId);
   if (state !== 'playing') toggle();
+  const rect=canvas.getBoundingClientRect();
+  fingers.set(e.pointerId,duel() && e.clientX>rect.left+rect.width/2);
   move(e);
 };
 canvas.onpointermove = e => {
-  if (canvas.hasPointerCapture(e.pointerId)) move(e);
+  if (fingers.has(e.pointerId) && canvas.hasPointerCapture(e.pointerId)) move(e);
 };
-canvas.onlostpointercapture = () => pointer = null;
+canvas.onlostpointercapture = e => {
+  if(fingers.get(e.pointerId)) secondPointer=null;
+  else pointer=null;
+  fingers.delete(e.pointerId);
+};
 
 // Fixed simulation steps keep speed consistent across display refresh rates.
 let last = performance.now(), pending = 0;

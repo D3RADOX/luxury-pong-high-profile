@@ -1,23 +1,20 @@
-# Luxury Pong • Bottle Service
+# Luxury Pong • Midnight Arcade
 
-Play a first-to-seven match against the computer. Open `index.html` with `game.js` and `arcade.css` alongside it, or run `python3 -m http.server 8000 --bind 127.0.0.1` from this directory. No build, external fonts, or packages are required.
+Open `index.html` with `game.js` and `arcade.css` alongside it. No build, downloads or accounts required. For local development run `python3 -m http.server 3070 --bind 127.0.0.1` in this folder.
 
-- Pick Casual, Club, or Pro before serving. Reset clears the score and unlocks difficulty selection.
-- Press Space to serve, pause, resume, or start a rematch. On touchscreens use the button or tap the court to serve.
-- Move the cyan champagne bottle with W/S, the arrow keys, or by dragging anywhere on the court.
-- Hit near the center for a flat return. Use the upper and lower tips to angle shots as the rally speeds up.
-- Best tracks the longest rally in the current page session.
+Choose a game from the menu on the right of the scoreboard. Reset clears the match and reopens the menu. First to seven wins.
 
-The layout and styles live in `index.html` and `arcade.css`. The simulation, input handling and Canvas drawing live in `game.js`.
+- **Jackpot** starts on a pinball table. Stars raise the value of the rally for both sides, up to three points. Each hit randomly grants a one-use left rail (Save), briefly stops the CPU (Ice), or fills the pot (Max). After four consecutive pops the stars go dark until a bottle returns the ball.
+- **World Tour** takes you through Miami, Vegas, Tokyo, Dubai and Ibiza. Each champion has a signature move shown before serving. Win to unlock the next stop. Your browser remembers the next opponent when local storage is available. Completing Ibiza starts a new circuit.
+- **Bottle Wars** lets you tap the bottle name before the first serve to cycle through VIP (Curve), platinum (Freeze) and gold (Rocket). Freeze stops the CPU for 0.8 seconds. Rocket hits at maximum speed.
+- **2 Players** shares one screen. The left player uses W/S and the right player uses ↑/↓. On a touchscreen, each player drags on their own half. Serves alternate.
+- **Funk** features curve shots, a responsive bass line and an equalizer.
+- **Classic** keeps the original straight returns and skips powers.
 
-Difficulty sets the serve speed and CPU response. Each return adds 10% speed up to 950 court units per second. The simulation runs at 120 fixed steps per second. The CPU varies its aim on each incoming shot.
+## Controls
 
-Canvas draws the nightclub, champagne bottles and spinning cash ball. Sweeping lights, spin, impact bursts and confetti respect reduced-motion preferences. The bass loop speeds up with each return. Sound toggles music and effects together.
+Press Space to serve, pause or resume. You can also tap the action button. In single-player, move with W/S, ↑/↓ or by dragging. Hit near the center for a flat shot or aim with the tips. Best tracks the longest rally in the current session.
 
-Win a match to unlock Sky Lounge and a platinum bottle. A second victory unlocks Gold Palace and the 24K bottle. Use the venue button between points or while paused to change sets. Unlocks are saved in the current browser when local storage is available.
+In Funk, Bottle Wars and World Tour, three returns charge your power across points. Press X or tap the filled meter to arm the next return. Press again to cancel. For Curve, hit with the top of the bottle to bend upward after midfield or the bottom to bend downward.
 
-## Funk mode
-
-Every three returns you make fill the meter, even across points. Press X or tap Curve to arm your next return. Press again to cancel. Hit with the top of the bottle to bend upward after midfield, or the bottom to bend downward. The groove gains percussion and chord accents as you charge.
-
-Before serving the first point, tap Funk to switch to Classic. Reset clears your score and meter and unlocks the mode switch.
+Single-player wins unlock Sky Lounge and Gold Palace. Switch venues between points or while paused. Sound toggles music and effects together. Reduced motion preferences disable sweeping lights, spin, bursts and cash rain.

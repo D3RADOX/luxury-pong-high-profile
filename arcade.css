@@ -61,3 +61,12 @@ footer span{display:inline-block}
 .score strong{font-size:24px}
 }
 @media(max-width:370px){.score span{display:none}.score{grid-template-columns:1fr auto auto auto 1fr}}
+#mode{color:#ffdb91;border-color:#c27c42;opacity:1}
+#shot:disabled{white-space:nowrap}
+#banner small{line-height:1.4;max-width:90%;margin-inline:auto}
+@media(max-width:650px),(max-height:570px){
+ #mode{font-size:10px;width:88px;padding:7px 2px}
+ #banner small{letter-spacing:1px}
+ .score{gap:1%}
+}
+@media(max-width:440px){.score span{display:none}.score{grid-template-columns:1fr auto auto auto 1fr}}

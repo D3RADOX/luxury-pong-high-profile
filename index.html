@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Luxury Pong • Bottle Service</title>
+<title>Luxury Pong • Midnight Arcade</title>
 <link rel="stylesheet" href="arcade.css">
 <main>
 <header>
@@ -14,8 +14,15 @@
 </header>
 <div class="score">
 <button id="shot" aria-label="Arm curve shot"></button>
-<span>YOU</span><strong id="left">0</strong><small>First to 7</small><strong id="right">0</strong><span>CPU</span>
-<button id="mode" aria-label="Funk mode" aria-pressed="true">Funk ♪</button>
+<span id="home">YOU</span><strong id="left">0</strong><small id="goal">First to 7</small><strong id="right">0</strong><span id="away">CPU</span>
+<select id="mode" aria-label="Game mode">
+<option value="jackpot">Jackpot</option>
+<option value="tour">World Tour</option>
+<option value="wars">Bottle Wars</option>
+<option value="duel">2 Players</option>
+<option value="funk">Funk</option>
+<option value="classic">Classic</option>
+</select>
 </div>
 <div class="court">
 <canvas id="game" width="1600" height="1000" aria-label="Move the cyan champagne bottle with W and S or drag on the court."></canvas>
@@ -26,7 +33,7 @@
 <button id="action">Serve</button>
 <button id="reset">Reset</button>
 </nav>
-<footer><button id="venue"></button> <span>W / S &nbsp; or &nbsp; ↑ ↓ &nbsp; or drag to move &nbsp; · &nbsp; Space to serve or pause</span></footer>
+<footer><button id="venue"></button> <span id="help">W / S &nbsp; or &nbsp; ↑ ↓ &nbsp; or drag to move &nbsp; · &nbsp; Space to serve or pause</span></footer>
 </main>
 <script src="game.js"></script>
 </html>
