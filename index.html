@@ -1,269 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LUXURY PONG • High-Profile Edition</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500&display=swap');
-        
-        body {
-            background: #0A0F1E;
-            font-family: 'Inter', system_ui, sans-serif;
-        }
-        
-        .luxury-font {
-            font-family: 'Playfair Display', Georgia, serif;
-        }
-
-        .gold-text {
-            color: #C5A26F;
-        }
-
-        canvas {
-            border: 1px solid #C5A26F;
-            box-shadow: 0 0 30px rgba(197, 162, 111, 0.2);
-        }
-
-        .luxury-panel {
-            background: rgba(18, 26, 46, 0.95);
-            border: 1px solid #C5A26F;
-        }
-    </style>
-</head>
-<body class="bg-[#0A0F1E] text-white flex items-center justify-center min-h-screen">
-    <div class="max-w-4xl w-full mx-auto p-6">
-        <!-- Header -->
-        <div class="text-center mb-8">
-            <h1 class="luxury-font text-6xl font-bold tracking-tight">
-                <span class="gold-text">LUXURY</span> PONG
-            </h1>
-            <p class="text-[#C5A26F] text-xl mt-2 tracking-[4px]">HIGH-PROFILE EDITION</p>
-        </div>
-
-        <div class="flex gap-8">
-            <!-- Game -->
-            <div class="flex-1">
-                <div class="luxury-panel rounded-2xl p-6">
-                    <!-- Scoreboard -->
-                    <div class="flex justify-between items-center mb-4 px-4">
-                        <div class="text-center">
-                            <div class="text-sm text-[#C5A26F] tracking-widest">YOU</div>
-                            <div id="score1" class="text-6xl font-bold text-white">0</div>
-                        </div>
-                        
-                        <div class="text-center">
-                            <div class="text-sm text-[#C5A26F] tracking-widest">AI</div>
-                            <div id="score2" class="text-6xl font-bold text-white">0</div>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-center">
-                        <canvas id="game" width="800" height="500" class="rounded-xl bg-[#121A2E]"></canvas>
-                    </div>
-
-                    <div class="mt-4 text-center text-sm text-[#C5A26F]">
-                        Controls: <span class="font-medium">W / S</span> &nbsp;&nbsp; | &nbsp;&nbsp; Press <span class="font-mono">SPACE</span> to pause
-                    </div>
-                </div>
-            </div>
-
-            <!-- Side Panel -->
-            <div class="w-72 luxury-panel rounded-2xl p-6 flex flex-col">
-                <div class="mb-6">
-                    <div class="text-[#C5A26F] text-sm tracking-widest mb-1">STATUS</div>
-                    <div id="status" class="text-2xl font-semibold">READY</div>
-                </div>
-
-                <div class="space-y-3 flex-1">
-                    <button onclick="startGame()" 
-                            class="w-full bg-[#C5A26F] hover:bg-[#D4B17F] transition-colors text-[#0A0F1E] font-semibold py-3 rounded-xl">
-                        START GAME
-                    </button>
-                    
-                    <button onclick="pauseGame()" 
-                            class="w-full border border-[#C5A26F] hover:bg-white/5 transition-colors py-3 rounded-xl">
-                        PAUSE / RESUME
-                    </button>
-                    
-                    <button onclick="resetGame()" 
-                            class="w-full border border-[#C5A26F] hover:bg-white/5 transition-colors py-3 rounded-xl">
-                        RESET
-                    </button>
-                </div>
-
-                <div class="text-xs text-[#C5A26F]/70 mt-auto pt-6 border-t border-[#C5A26F]/30">
-                    Single player vs AI • Luxury Edition
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const canvas = document.getElementById('game');
-        const ctx = canvas.getContext('2d');
-
-        let paddle1 = { x: 30, y: 205, width: 12, height: 90 };
-        let paddle2 = { x: 758, y: 205, width: 12, height: 90 };
-        let ball = { x: 400, y: 250, radius: 10, dx: 5, dy: 3.5 };
-        
-        let score1 = 0;
-        let score2 = 0;
-        let gameRunning = false;
-        let paused = false;
-
-        const keys = {};
-
-        function draw() {
-            ctx.fillStyle = '#0A0F1E';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            ctx.strokeStyle = 'rgba(197, 162, 111, 0.06)';
-            for (let x = 0; x < canvas.width; x += 50) {
-                ctx.beginPath();
-                ctx.moveTo(x, 0);
-                ctx.lineTo(x, canvas.height);
-                ctx.stroke();
-            }
-
-            ctx.strokeStyle = '#C5A26F';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([10, 14]);
-            ctx.beginPath();
-            ctx.moveTo(400, 0);
-            ctx.lineTo(400, 500);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            ctx.fillStyle = '#C5A26F';
-            ctx.fillRect(paddle1.x, paddle1.y, paddle1.width, paddle1.height);
-            ctx.fillRect(paddle2.x, paddle2.y, paddle2.width, paddle2.height);
-
-            ctx.fillStyle = '#E8D5A3';
-            ctx.beginPath();
-            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = 'rgba(255,255,255,0.5)';
-            ctx.beginPath();
-            ctx.arc(ball.x - 3, ball.y - 3, 4, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        function update() {
-            if (!gameRunning || paused) return;
-
-            if (keys['w'] && paddle1.y > 0) paddle1.y -= 8;
-            if (keys['s'] && paddle1.y < canvas.height - paddle1.height) paddle1.y += 8;
-
-            // AI
-            const aiSpeed = 6.5;
-            const targetY = ball.y - (paddle2.height / 2);
-            if (paddle2.y < targetY) paddle2.y += aiSpeed;
-            else if (paddle2.y > targetY) paddle2.y -= aiSpeed;
-            paddle2.y = Math.max(0, Math.min(canvas.height - paddle2.height, paddle2.y));
-
-            ball.x += ball.dx;
-            ball.y += ball.dy;
-
-            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
-                ball.dy = -ball.dy;
-            }
-
-            if (ball.x - ball.radius < paddle1.x + paddle1.width &&
-                ball.y > paddle1.y && ball.y < paddle1.y + paddle1.height) {
-                ball.dx = Math.abs(ball.dx) * 1.08;
-                ball.x = paddle1.x + paddle1.width + ball.radius;
-            }
-
-            if (ball.x + ball.radius > paddle2.x &&
-                ball.y > paddle2.y && ball.y < paddle2.y + paddle2.height) {
-                ball.dx = -Math.abs(ball.dx) * 1.08;
-                ball.x = paddle2.x - ball.radius;
-            }
-
-            if (ball.x < 0) {
-                score2++;
-                updateScore();
-                resetBall();
-            }
-            if (ball.x > canvas.width) {
-                score1++;
-                updateScore();
-                resetBall();
-            }
-        }
-
-        function resetBall() {
-            ball.x = 400;
-            ball.y = 250;
-            ball.dx = (Math.random() > 0.5 ? 5.5 : -5.5);
-            ball.dy = (Math.random() - 0.5) * 7;
-        }
-
-        function updateScore() {
-            document.getElementById('score1').textContent = score1;
-            document.getElementById('score2').textContent = score2;
-        }
-
-        function gameLoop() {
-            update();
-            draw();
-            requestAnimationFrame(gameLoop);
-        }
-
-        function startGame() {
-            if (!gameRunning) {
-                gameRunning = true;
-                paused = false;
-                document.getElementById('status').textContent = 'PLAYING';
-                document.getElementById('status').className = 'text-2xl font-semibold text-emerald-400';
-            }
-        }
-
-        function pauseGame() {
-            if (!gameRunning) return;
-            paused = !paused;
-            document.getElementById('status').textContent = paused ? 'PAUSED' : 'PLAYING';
-            document.getElementById('status').className = paused ? 
-                'text-2xl font-semibold text-amber-400' : 
-                'text-2xl font-semibold text-emerald-400';
-        }
-
-        function resetGame() {
-            score1 = 0;
-            score2 = 0;
-            updateScore();
-            paddle1.y = 205;
-            paddle2.y = 205;
-            resetBall();
-            gameRunning = false;
-            paused = false;
-            document.getElementById('status').textContent = 'READY';
-            document.getElementById('status').className = 'text-2xl font-semibold';
-            draw();
-        }
-
-        window.addEventListener('keydown', (e) => {
-            keys[e.key] = true;
-            if (e.key === ' ' || e.key === 'Spacebar') {
-                e.preventDefault();
-                if (gameRunning) pauseGame();
-                else startGame();
-            }
-        });
-
-        window.addEventListener('keyup', (e) => {
-            keys[e.key] = false;
-        });
-
-        function init() {
-            draw();
-            gameLoop();
-        }
-
-        init();
-    </script>
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luxury Pong • Bottle Service</title>
+<link rel="stylesheet" href="arcade.css">
+<main>
+<header>
+<h1>Luxury <em>Pong</em></h1>
+<div>
+<select aria-label="Opponent difficulty" id="level"><option>Casual</option><option selected>Club</option><option>Pro</option></select>
+<button id="sound" aria-label="Sound" aria-pressed="true">Sound on</button>
+</div>
+</header>
+<div class="score">
+<span>YOU</span><strong id="left">0</strong><small>First to 7</small><strong id="right">0</strong><span>CPU</span>
+</div>
+<div class="court">
+<canvas id="game" width="1600" height="1000" aria-label="Move the cyan champagne bottle with W and S or drag on the court."></canvas>
+<div id="banner" aria-live="polite"></div>
+</div>
+<nav>
+<small>Rally <b id="hits">0</b> &nbsp; Best <b id="best">0</b></small>
+<button id="action">Serve</button>
+<button id="reset">Reset</button>
+</nav>
+<footer><button id="venue"></button> <span>W / S &nbsp; or &nbsp; ↑ ↓ &nbsp; or drag to move &nbsp; · &nbsp; Space to serve or pause</span></footer>
+</main>
+<script src="game.js"></script>
 </html>
