@@ -126,3 +126,11 @@ nav{display:grid;grid-template-columns:1fr 1fr auto auto}
  nav small{letter-spacing:-.4px}
  #expand{padding:5px}
 }
+#banner.table-title{
+  padding:5px 0 8px;
+  background:linear-gradient(90deg,transparent,#100921ee 24% 76%,transparent);
+}
+#banner.table-title small{margin-top:7px;letter-spacing:1px}
+@media(orientation:portrait){
+ #banner.table-title{font-size:clamp(17px,4.5vw,30px)}
+}

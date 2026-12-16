@@ -20,3 +20,15 @@ Press Space to serve, pause or resume. You can also tap the action button. In si
 In Funk, Bottle Wars and World Tour, three returns charge your power across points. Press X or tap the filled meter to arm the next return. Press again to cancel. For Curve, hit with the top or bottom in landscape, or left or right in portrait, to bend toward that side after midfield.
 
 Single-player wins unlock Sky Lounge and Gold Palace. Switch venues between points or while paused. Sound toggles music and effects together. Reduced motion preferences disable sweeping lights, spin, bursts and cash rain.
+
+## Jackpot run
+
+Win five first-to-seven matches in order. The heart shows how many continues remain. Your first loss offers one retry at 0–0 on the same table. The next loss ends the run. Reset or selecting another mode abandons the run. Runs last for the current page session.
+
+1. **Jackpot** opens with the four fixed stars.
+2. **Sidewinder** moves the stars along sliding rails.
+3. **Switchback** switches the active stars after every bottle return. The ball passes through dotted rings.
+4. **Overdrive** boosts speed by 25% on golden bumper hits, up to the speed cap.
+5. **Last Orbit** spins two pairs of bumpers against the fastest CPU in the run.
+
+The difficulty you choose before starting sets the base pace. Each level increases serve speed and CPU movement. An ice-blue bottle with snowflakes signals that the CPU is frozen.

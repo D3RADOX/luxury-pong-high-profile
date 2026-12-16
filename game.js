@@ -56,7 +56,57 @@ const powers = ['Curve','Freeze','Rocket'];
 let power = 0, frozen = 0, shield = false;
 let secondPointer = null;
 const fingers = new Map();
-const bumpers = [[295,105],[505,395],[505,105],[295,395]];
+const tables = [
+  {name:'Jackpot', rule:'First to 7 · One continue', pins:[[295,105],[505,395],[505,105],[295,395]]},
+  {name:'Sidewinder', rule:'Watch the sliding rails', pins:[[234,124],[566,376],[400,78],[400,422]]},
+  {name:'Switchback', rule:'Lit stars swap on each return', pins:[[230,110],[400,390],[570,110],[230,390],[400,110],[570,390]]},
+  {name:'Overdrive', rule:'Gold stars boost speed by 25%', pins:[[220,170],[580,330],[340,70],[460,430],[220,390],[580,110]]},
+  {name:'Last Orbit', rule:'Two spinning pairs · Faster CPU', pins:[[246,250],[246,250],[554,250],[554,250]]}
+];
+let tableIndex=0, continues=1, tableTime=0;
+const bumpers=[];
+const table=()=>tables[tableIndex];
+const powered=i=>tableIndex!==2 || Math.floor(i/3)===rally%2;
+
+// Simulation and renderer share positions. Only the fixed step advances time.
+function positionPins(dt) {
+  tableTime+=dt;
+  bumpers.length=table().pins.length;
+  table().pins.forEach(([px,py],i)=>{
+    if(tableIndex===1) {
+      const wave=Math.sin(tableTime*1.7);
+      if(i<2) py+=(i===0?1:-1)*wave*72;
+      else px+=(i===2?1:-1)*wave*62;
+    }
+    if(tableIndex===4) {
+      const angle=(i<2?1:-1)*tableTime*1.35+Math.PI*(i%2+.5);
+      px+=Math.cos(angle)*65;
+      py+=Math.sin(angle)*128;
+    }
+    const pin=bumpers[i] ??= [0,0];
+    pin[0]=px;
+    pin[1]=py;
+  });
+}
+
+function finishTable(won) {
+  const champion=won && tableIndex===tables.length-1;
+  const title=won ? (champion?'Jackpot champion':'Level '+(tableIndex+1)+' clear')
+    : continues ? 'Continue?' : 'Game over';
+  const hint=won ? (champion?'All five tables cleared':'Next · '+tables[tableIndex+1].name)
+    : continues ? 'Use your only retry on level '+(tableIndex+1) : 'Out of continues · Back to level 1';
+  show('over',title,hint);
+  byId('action').textContent=won && !champion ? 'Next level' : !won && continues ? 'Continue' : 'New run';
+  if(won) [523,659,784,1047].forEach((hz,i)=>tone(hz,.25,.34+i*.1,.09,1));
+}
+
+function advanceTable() {
+  if(scores[0]===7 && tableIndex<tables.length-1) tableIndex++;
+  else if(scores[1]===7 && continues) continues--;
+  else return resetGame();
+  startMatch();
+}
+
 let pops = 0;
 let multiplier = 1, lit = -1, glow = 0, prize = '';
 const help = byId('help');
@@ -66,7 +116,7 @@ function updatePanel() {
   document.body.classList.toggle('faceoff', portrait && duel());
   byId('home').textContent = duel() ? 'P1' : 'You';
   byId('away').textContent = opponent();
-  byId('goal').textContent = tour() ? bosses[stage].city : 'First to 7';
+  byId('goal').textContent = tour() ? bosses[stage].city : jackpot() ? 'Lv '+(tableIndex+1)+'/5' : 'First to 7';
   help.textContent = duel() ? 'P1 W/S · P2 ↑/↓ · Drag your half · Space to serve'
     : wars() ? 'Tap bottle name before serving · 3 returns charge X'
     : jackpot() ? 'Hit bumpers for up to 3× points · W/S or drag · Space to serve'
@@ -101,20 +151,25 @@ function bossReturn(speed) {
 // Reflect about the bumper normal, then enforce a minimum horizontal speed
 // so the ball can't stay trapped on a vertical line.
 function pinball(dt) {
+  positionPins(dt);
   glow -= dt;
   // Open the table after four consecutive pops until a bottle returns it.
   if (pops >= 4) return;
   for (const [i,[cx,cy]] of bumpers.entries()) {
+    if(!powered(i)) continue;
     const dx=x-cx, dy=y-cy, distance=Math.hypot(dx,dy);
     if (distance >= 28+radius || !distance) continue;
     const nx=dx/distance, ny=dy/distance;
     const dot=vx*nx+vy*ny;
-    if (dot >= 0) continue;
+    // A moving star can catch up to an outgoing ball. Separate without a second hit.
     x=cx+nx*(28+radius);
     y=cy+ny*(28+radius);
+    if (dot >= 0) continue;
     vx-=2*dot*nx;
     vy-=2*dot*ny;
-    const speed=Math.min(950,Math.hypot(vx,vy)*1.05);
+    const speed=Math.min(950,Math.hypot(vx,vy)*(tableIndex===3?1.25:1.05));
+    // Vary the kick slightly on long rallies to break repeated bank paths.
+    if (rally >= 8) vy += speed*.06*Math.sin(rally*2.4 + i + pops);
     vy=clamp(vy,-speed*.9,speed*.9);
     vx=(vx<0?-1:1)*Math.sqrt(speed*speed-vy*vy);
     multiplier=Math.min(3,multiplier+1);
@@ -145,7 +200,14 @@ function drawTable(){
   ctx.font='bold 23px monospace';
   if (pops>=4) ctx.globalAlpha=.21;
   for(const [i,[cx,cy]] of bumpers.entries()){
-    const color = i<2 ? '#ff538d' : '#43efff';
+    if(!powered(i)) {
+      ctx.strokeStyle='#ffffff55';
+      ctx.setLineDash([4,6]);
+      circle(cx,cy,26);
+      ctx.setLineDash([]);
+      continue;
+    }
+    const color = tableIndex===3 ? '#ffce56' : i<2 ? '#ff538d' : '#43efff';
     const active = i===lit && glow>0;
     ctx.shadowColor=color;
     ctx.shadowBlur=active ? 36 : 14;
@@ -296,7 +358,7 @@ function updateGroove() {
     shot.disabled = charge < 3 && (state !== 'ready' || scores.some(Boolean));
     shot.textContent = armed ? 'Armed ✓' : powers[power] + (charge===3 ? ' X' : !shot.disabled ? ' ↻' : ' '+charge+'/3');
   }
-  if (jackpot()) shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot');
+  if (jackpot()) shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot')+' · ♥'+continues;
   shot.setAttribute('aria-label',shot.textContent);
   shot.setAttribute('aria-pressed', String(armed));
   mode.disabled = state === 'playing' || state === 'paused' || (state === 'ready' && scores.some(Boolean));
@@ -327,9 +389,10 @@ function show(next, title = '', hint = '') {
   byId('reversePrompt').textContent = title;
   updateGroove();
   venue.disabled = !unlocked || next === 'playing';
+  byId('banner').classList.toggle('table-title',jackpot() && !!title);
   byId('banner').innerHTML = title ? title + '<small>' + hint + '</small>' : '';
   byId('action').textContent = {ready:'Serve', playing:'Pause', paused:'Resume', over:'Rematch'}[next];
-  byId('level').disabled = tour() || duel() || next !== 'ready' || scores.some(Boolean);
+  byId('level').disabled = (jackpot() && (tableIndex>0 || !continues)) || tour() || duel() || next !== 'ready' || scores.some(Boolean);
 }
 
 function prepare(message) {
@@ -339,6 +402,10 @@ function prepare(message) {
   shield = false;
   pops = 0;
   multiplier = 1;
+  if (jackpot()) {
+    tableTime=0;
+    positionPins(0);
+  }
   player = cpu = target = y = 250;
   curve = 0;
   x = 400;
@@ -355,6 +422,7 @@ function prepare(message) {
       try { localStorage.setItem('bottle-service-tier', unlocked); } catch {}
       hint = rooms[room] + ' + ' + (room === 1 ? 'platinum' : 'gold') + ' bottle unlocked';
     }
+    if (jackpot()) return finishTable(won);
     let title = won ? (duel() ? 'P1 wins' : 'Victory') : opponent() + ' wins';
     if(tour() && won){
       const final = stage===bosses.length-1;
@@ -368,11 +436,18 @@ function prepare(message) {
   } else {
     const intro = !scores.some(Boolean);
     if(tour() && intro) show('ready',bosses[stage].name,bosses[stage].move);
-    else show('ready', message, intro && jackpot() ? 'Hit the stars · Win up to 3×' : 'Space or tap to serve');
+    else if(jackpot() && intro) show('ready',message,table().rule);
+    else show('ready', message, 'Space or tap to serve');
   }
 }
 
 function resetGame() {
+  tableIndex=0;
+  continues=1;
+  startMatch();
+}
+
+function startMatch() {
   if(nextStage!==null) stage=nextStage;
   nextStage=null;
   if (tour()) skyline=cityLights();
@@ -380,12 +455,13 @@ function resetGame() {
   armed = false;
   charge = 0;
   scores = [0, 0];
-  prepare(jackpot() ? 'Jackpot' : duel() ? 'P1 serves' : 'Your serve');
+  prepare(jackpot() ? table().name : duel() ? 'P1 serves' : 'Your serve');
 }
 
 function toggle() {
   if (state === 'playing') return show('paused', 'Paused', 'Space or tap to resume');
   if (state === 'over') {
+    if (jackpot()) return advanceTable();
     const advancing = nextStage !== null;
     resetGame();
     if (advancing) return;
@@ -393,6 +469,7 @@ function toggle() {
   if (state === 'ready') {
     tone(520);
     vx = -[345,410,470][byId('level').selectedIndex];
+    if (jackpot()) vx -= tableIndex*17;
     if (tour()) vx = -355-stage*25;
     if (duel()) vx = (scores[0]+scores[1])%2 ? 410 : -410;
     vy = (Math.random() < .5 ? -1 : 1) * (90 + Math.random() * 90);
@@ -463,7 +540,7 @@ function step(dt) {
       const lookAhead = tour() && stage===3 ? .21 : reaction*.65;
       target = vx > 0 ? y + vy*lookAhead + aim : 250;
     }
-    const stride = (tour() ? 240+stage*50 : [235,350,475][level])*dt;
+    const stride = (tour() ? 240+stage*50 : [235,350,475][level]+(jackpot()?tableIndex*19:0))*dt;
     cpu = clamp(cpu+clamp(target-cpu,-stride,stride),half,500-half);
   }
 
@@ -763,12 +840,16 @@ function draw(){
   }
   if (jackpot()) drawTable();
   if (tour()) drawTour();
-  if (frozen>0) {
-    ctx.fillStyle='#aaefff99';
-    ctx.fillRect(746,cpu-59,44,118);
-  }
   bottle(32,player,cyan);
-  bottle(768,cpu,pink);
+  bottle(768,cpu,frozen>0?'#e1fbff':pink);
+  if (frozen>0) {
+    ctx.save();
+    ctx.fillStyle='#d3faff';
+    ctx.textAlign='center';
+    ctx.font='bold 18px sans-serif';
+    for (const offset of [-32,0,32]) label('❄',738,cpu+offset);
+    ctx.restore();
+  }
   if(idle){
     if (portrait) money(452,250,1.4);
     else money(400,222,1.65);
