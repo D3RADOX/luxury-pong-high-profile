@@ -1,7 +1,8 @@
 const byId = id => document.getElementById(id);
 const canvas = byId('game');
 const ctx = canvas.getContext('2d');
-ctx.scale(2, 2);
+const orientation = matchMedia('(orientation: portrait)');
+let portrait = orientation.matches;
 const cyan = '#55fbff', pink = '#ff539c';
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const keys = new Set();
@@ -62,6 +63,7 @@ const help = byId('help');
 const soloHelp = help.textContent;
 
 function updatePanel() {
+  document.body.classList.toggle('faceoff', portrait && duel());
   byId('home').textContent = duel() ? 'P1' : 'You';
   byId('away').textContent = opponent();
   byId('goal').textContent = tour() ? bosses[stage].city : 'First to 7';
@@ -69,6 +71,12 @@ function updatePanel() {
     : wars() ? 'Tap bottle name before serving · 3 returns charge X'
     : jackpot() ? 'Hit bumpers for up to 3× points · W/S or drag · Space to serve'
     : soloHelp;
+  if (portrait) {
+    help.textContent = duel() ? 'P1 bottom · A/D · P2 top · ←/→ · Drag your half'
+      : wars() ? 'Pick a bottle · Drag sideways · 3 returns charge X'
+      : 'Drag sideways or use ← → · Space to serve';
+  }
+  canvas.setAttribute('aria-label',help.textContent);
 }
 
 function bossReturn(speed) {
@@ -122,6 +130,15 @@ function pinball(dt) {
   }
 }
 
+// Convert upright labels back from the rotated simulation coordinates.
+function label(text,x,y) {
+  ctx.save();
+  ctx.translate(x,y);
+  if (portrait) ctx.rotate(Math.PI/2);
+  ctx.fillText(text,0,0);
+  ctx.restore();
+}
+
 function drawTable(){
   ctx.save();
   ctx.textAlign='center';
@@ -141,10 +158,10 @@ function drawTable(){
     }
     circle(cx,cy,17,active ? '#fff7ce' : color);
     ctx.fillStyle='#280c2a';
-    ctx.fillText('★',cx,cy+8);
+    label('★',cx+(portrait?-8:0),cy+(portrait?0:8));
     if(active){
       ctx.fillStyle='#fff5ac';
-      ctx.fillText(prize,cx,cy+(cy<250?55:-40));
+      label(prize,cx,cy+(cy<250?65:-65));
     }
   }
   ctx.globalAlpha=1;
@@ -266,7 +283,7 @@ function drawTour(){
   ctx.textAlign='center';
   ctx.fillStyle='#fff6d8';
   ctx.font='bold 15px monospace';
-  ctx.fillText('★ '+ (stage+1) +' / 5   '+boss.city.toUpperCase()+'   •   '+boss.name.toUpperCase()+' ★',400,37);
+  label('★ '+ (stage+1) +' / 5   '+boss.city.toUpperCase()+'   •   '+boss.name.toUpperCase()+' ★',portrait?710:400,portrait?250:37);
   ctx.restore();
 }
 
@@ -305,6 +322,9 @@ mode.onchange = () => {
 
 function show(next, title = '', hint = '') {
   state = next;
+  byId('reverseScore').textContent = 'P2 ' + scores[1] + '  ·  ' + scores[0] + ' P1';
+  byId('bottomScore').textContent = 'P1 ' + scores[0] + ' · ' + scores[1] + ' P2';
+  byId('reversePrompt').textContent = title;
   updateGroove();
   venue.disabled = !unlocked || next === 'playing';
   byId('banner').innerHTML = title ? title + '<small>' + hint + '</small>' : '';
@@ -420,13 +440,17 @@ function rebound(offset, direction) {
   byId('best').textContent = best;
 }
 
+function axis(negative,positive) {
+  return Number(keys.has(positive))-Number(keys.has(negative));
+}
+
 function step(dt) {
   if (state !== 'playing') return;
-  const direction = Number(keys.has('s') || (!duel() && keys.has('arrowdown'))) -
-                    Number(keys.has('w') || (!duel() && keys.has('arrowup')));
+  const arrows = axis('arrowup','arrowdown') || (portrait && axis('arrowleft','arrowright')) || 0;
+  const direction = axis('w','s') || (portrait && axis('a','d')) || (!duel() && arrows) || 0;
   player = clamp(pointer ?? player + direction * 625 * dt, half, 500 - half);
   if (duel()) {
-    const dir = Number(keys.has('arrowdown')) - Number(keys.has('arrowup'));
+    const dir = arrows;
     cpu = clamp(secondPointer ?? cpu + dir*625*dt,half,500-half);
   } else if (frozen>0) {
     frozen -= dt;
@@ -560,7 +584,7 @@ function money(cx,cy,scale=1) {
     for(const side of [-11,11]) circle(side,0,1.8,'#137343');
   }
   circle(0,0,10,'#043b30');
-  ctx.rotate(-spin-Math.PI);
+  ctx.rotate(-spin-Math.PI+(portrait?Math.PI/2:0));
   ctx.fillStyle='#fff9a2';
   ctx.font='bold 17px Arial';
   ctx.textAlign='center';
@@ -686,7 +710,17 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let phase=0, spin=0;
 
 function draw(){
-  ctx.drawImage(scenery,0,0,800,500);
+  // Keep the horizon upright. Crop the wings of the club in tall view.
+  ctx.setTransform(2,0,0,2,0,0);
+  if (portrait) {
+    ctx.translate(-250,0);
+    ctx.scale(1.25,1.25);
+  }
+  if (portrait) {
+    // Extend just the floor to preserve the disco ball's circular silhouette.
+    ctx.drawImage(scenery,0,0,1600,520,0,0,800,260);
+    ctx.drawImage(scenery,0,520,1600,480,0,260,800,380);
+  } else ctx.drawImage(scenery,0,0,800,500);
   if (tour()) ctx.drawImage(skyline,0,0,800,500);
   for(const side of [-1,1]){
     const origin=400+side*312;
@@ -702,6 +736,8 @@ function draw(){
     ctx.lineTo(end-110,300);
     ctx.fill();
   }
+  // World (x,y) becomes screen (y,800-x). Physics stays in one coordinate system.
+  if (portrait) ctx.setTransform(0,-2,2,0,0,1600);
   const idle=state==='ready'||state==='over';
   if(!idle){
     ctx.fillStyle='#09021e99';
@@ -734,11 +770,15 @@ function draw(){
   bottle(32,player,cyan);
   bottle(768,cpu,pink);
   if(idle){
-    money(400,222,1.65);
+    if (portrait) money(452,250,1.4);
+    else money(400,222,1.65);
     if(state==='over' && scores[0]===7 && !reduced.matches){
       for(let i=0;i<60;i++){
         ctx.save();
-        ctx.translate((i*173)%800,(i*83+phase*110)%500);
+        if (portrait) {
+          ctx.translate(800-(i*83+phase*110)%800,(i*173)%500);
+          ctx.rotate(Math.PI/2);
+        } else ctx.translate((i*173)%800,(i*83+phase*110)%500);
         ctx.rotate(.65*Math.sin(i+phase*3));
         ctx.fillStyle='#b5fbb3';
         ctx.fillRect(-17,-8,34,16);
@@ -829,41 +869,80 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'x' && !e.repeat) armShot();
   if (e.target.tagName === 'SELECT' && !['w','s'].includes(k)) return;
-  if (!['w','s','arrowup','arrowdown',' '].includes(k)) return;
+  const sideways = portrait && ['a','d','arrowleft','arrowright'].includes(k);
+  if (!sideways && !['w','s','arrowup','arrowdown',' '].includes(k)) return;
   e.preventDefault();
   if (k === ' ') {
     if (!e.repeat) toggle();
   } else {
-    pointer = null;
+    if (duel() && k.startsWith('arrow')) secondPointer=null;
+    else pointer=null;
     keys.add(k);
   }
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur', () => {
+function releaseControls() {
   keys.clear();
-  pointer = null;
+  fingers.clear();
+  pointer = secondPointer = null;
+}
+window.addEventListener('blur', () => {
+  releaseControls();
   if (state === 'playing') toggle();
 });
 function move(e) {
   const rect = canvas.getBoundingClientRect();
-  const pos = (e.clientY - rect.top) * 500 / rect.height;
+  const pos = 500 * (portrait ? (e.clientX-rect.left)/rect.width : (e.clientY-rect.top)/rect.height);
   if(fingers.get(e.pointerId)) secondPointer=pos;
   else pointer=pos;
 }
 canvas.onpointerdown = e => {
+  const rect=canvas.getBoundingClientRect();
+  const second=duel() && (portrait ? e.clientY<rect.top+rect.height/2 : e.clientX>rect.left+rect.width/2);
+  if ([...fingers.values()].includes(second)) return;
   canvas.setPointerCapture(e.pointerId);
   if (state !== 'playing') toggle();
-  const rect=canvas.getBoundingClientRect();
-  fingers.set(e.pointerId,duel() && e.clientX>rect.left+rect.width/2);
+  fingers.set(e.pointerId,second);
   move(e);
 };
 canvas.onpointermove = e => {
   if (fingers.has(e.pointerId) && canvas.hasPointerCapture(e.pointerId)) move(e);
 };
 canvas.onlostpointercapture = e => {
+  if (!fingers.has(e.pointerId)) return;
   if(fingers.get(e.pointerId)) secondPointer=null;
   else pointer=null;
   fingers.delete(e.pointerId);
+};
+
+function layoutCourt() {
+  portrait=orientation.matches;
+  canvas.width=portrait ? 1000 : 1600;
+  canvas.height=portrait ? 1600 : 1000;
+  releaseControls();
+  updatePanel();
+  draw();
+}
+orientation.addEventListener('change',layoutCourt);
+
+const expand=byId('expand');
+function focusCourt(active) {
+  document.body.classList.toggle('expanded',active);
+  expand.setAttribute('aria-pressed',String(active));
+  expand.setAttribute('aria-label',active?'Exit full screen':'Full screen');
+  expand.textContent=active?'×':'⛶';
+}
+document.addEventListener('fullscreenchange',()=>focusCourt(!!document.fullscreenElement));
+expand.onclick=async()=>{
+  expand.blur();
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (document.body.classList.contains('expanded')) return focusCourt(false);
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch {
+    // Browsers without element fullscreen still get the compact layout.
+    focusCourt(true);
+  }
 };
 
 // Fixed simulation steps keep speed consistent across display refresh rates.
@@ -883,4 +962,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resetGame();
+layoutCourt();
 requestAnimationFrame(frame);

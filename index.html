@@ -15,6 +15,7 @@
 <div class="score">
 <button id="shot" aria-label="Arm curve shot"></button>
 <span id="home">YOU</span><strong id="left">0</strong><small id="goal">First to 7</small><strong id="right">0</strong><span id="away">CPU</span>
+<span id="reverseScore" aria-hidden="true"></span>
 <select id="mode" aria-label="Game mode">
 <option value="jackpot">Jackpot</option>
 <option value="tour">World Tour</option>
@@ -26,12 +27,15 @@
 </div>
 <div class="court">
 <canvas id="game" width="1600" height="1000" aria-label="Move the cyan champagne bottle with W and S or drag on the court."></canvas>
+<div class="opposite" aria-hidden="true"><span id="reversePrompt"></span></div>
 <div id="banner" aria-live="polite"></div>
 </div>
 <nav>
+<span id="bottomScore" aria-hidden="true"></span>
 <small>Rally <b id="hits">0</b> &nbsp; Best <b id="best">0</b></small>
 <button id="action">Serve</button>
 <button id="reset">Reset</button>
+<button id="expand" aria-label="Full screen" aria-pressed="false">⛶</button>
 </nav>
 <footer><button id="venue"></button> <span id="help">W / S &nbsp; or &nbsp; ↑ ↓ &nbsp; or drag to move &nbsp; · &nbsp; Space to serve or pause</span></footer>
 </main>

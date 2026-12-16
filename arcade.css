@@ -70,3 +70,59 @@ footer span{display:inline-block}
  .score{gap:1%}
 }
 @media(max-width:440px){.score span{display:none}.score{grid-template-columns:1fr auto auto auto 1fr}}
+
+#expand{flex:none;font-size:18px;line-height:1;padding:8px 10px}
+#reset{margin-left:0}
+nav{display:grid;grid-template-columns:1fr 1fr auto auto}
+.opposite{display:none}
+.faceoff .opposite{position:absolute;top:10%;inset-inline:0;display:grid;justify-items:center;gap:7px;transform:rotate(180deg);pointer-events:none;color:white;text-shadow:0 2px 5px black}
+#reverseScore{background:#100a20da;border:1px solid var(--pink);padding:5px 12px;border-radius:20px;color:#ffbcd8}
+#reversePrompt{font-size:13px}
+.expanded header,.expanded footer{display:none}
+.expanded main{width:min(98vw,calc((100svh - 122px)*1.6));min-width:0;padding:0}
+.expanded nav{margin:8px 0 0}
+.expanded .score{height:58px}
+@media(orientation:portrait){
+ main,.expanded main{min-width:0;padding:0}
+ main{width:min(96vw,calc((100svh - 181px)*.625));min-width:0}
+ .expanded main{width:min(99vw,calc((100svh - 100px)*.625))}
+ .score,.expanded .score{height:48px;gap:1%}
+ .score strong{font-size:28px}
+ .score span{display:none}
+ .score{grid-template-columns:1fr auto auto auto 1fr}
+ .score small{max-width:45px}
+ #mode{width:90px;font-size:10px;padding:7px 3px}
+ header div,nav{gap:5px}
+ h1{font-size:clamp(16px,4.8vw,27px)}
+ button,select{font-size:11px;letter-spacing:0;padding:7px}
+ nav{margin:8px 0}
+ nav small{letter-spacing:0;font-size:10px}
+ footer{font-size:10px;line-height:1.5}
+ footer span{display:block;margin-top:4px}
+ #banner{top:50%;font-size:clamp(22px,5.6vw,40px)}
+ #banner small{margin-top:6px;font-size:11px;letter-spacing:1px}
+ .faceoff #banner{top:64%}
+ .faceoff .opposite{top:23%}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .expanded main{width:min(98vw,calc((100svh - 90px)*1.6))}
+ .expanded .score{height:38px}
+ nav{gap:4px}
+ #expand{padding:5px 8px}
+}
+#reverseScore,#bottomScore{display:none}
+.faceoff #reverseScore,.faceoff #bottomScore{display:block;white-space:nowrap;font-size:clamp(10px,2.7vw,16px);letter-spacing:0}
+.faceoff #reverseScore{transform:rotate(180deg);grid-column:2/5}
+.faceoff #bottomScore{color:var(--ice)}
+.faceoff #left,.faceoff #right,.faceoff #goal,.faceoff nav small{display:none}
+@media(orientation:portrait) and (max-height:700px){
+ main{width:min(96vw,calc((100svh - 139px)*.625))}
+ h1{font-size:14px}
+ header div{gap:3px}
+ .score{height:39px}
+ footer span{display:none}
+ nav{margin:5px 0}
+ #action{font-size:12px}
+ nav small{letter-spacing:-.4px}
+ #expand{padding:5px}
+}
