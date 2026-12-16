@@ -8,7 +8,7 @@
 <header>
 <h1>Luxury <em>Pong</em></h1>
 <div>
-<select aria-label="Opponent difficulty" id="level"><option>Casual</option><option selected>Club</option><option>Pro</option></select>
+<button id="level" class="picker" aria-haspopup="dialog"><small>Difficulty</small><b>Club</b></button>
 <button id="sound" aria-label="Sound" aria-pressed="true">Sound on</button>
 </div>
 </header>
@@ -16,14 +16,7 @@
 <button id="shot" aria-label="Arm curve shot"></button>
 <span id="home">YOU</span><strong id="left">0</strong><small id="goal">First to 7</small><strong id="right">0</strong><span id="away">CPU</span>
 <span id="reverseScore" aria-hidden="true"></span>
-<select id="mode" aria-label="Game mode">
-<option value="jackpot">Jackpot</option>
-<option value="tour">World Tour</option>
-<option value="wars">Bottle Wars</option>
-<option value="duel">2 Players</option>
-<option value="funk">Funk</option>
-<option value="classic">Classic</option>
-</select>
+<button id="mode" value="jackpot" class="picker" aria-haspopup="dialog"><small>Mode</small><b>Jackpot</b></button>
 </div>
 <div class="court">
 <canvas id="game" width="1600" height="1000" aria-label="Move the cyan champagne bottle with W and S or drag on the court."></canvas>
@@ -39,5 +32,14 @@
 </nav>
 <footer><button id="venue"></button> <span id="help">W / S &nbsp; or &nbsp; ↑ ↓ &nbsp; or drag to move &nbsp; · &nbsp; Space to serve or pause</span></footer>
 </main>
+<dialog id="settings" aria-labelledby="menuTitle">
+  <h2 id="menuTitle"></h2>
+  <p id="menuNote"></p>
+  <div id="choices"></div>
+  <div class="menuActions">
+    <button id="otherMenu"></button>
+    <button id="closeMenu">Back</button>
+  </div>
+</dialog>
 <script src="game.js"></script>
 </html>

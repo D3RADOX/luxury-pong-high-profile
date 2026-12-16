@@ -134,3 +134,31 @@ nav{display:grid;grid-template-columns:1fr 1fr auto auto}
 @media(orientation:portrait){
  #banner.table-title{font-size:clamp(17px,4.5vw,30px)}
 }
+
+button.picker{display:grid;text-align:left;gap:2px;padding:5px 10px;line-height:1.1}
+.picker small{font:9px monospace;letter-spacing:1px;color:#cbb9ce;text-align:left;max-width:none}
+.picker b{color:inherit;white-space:nowrap}
+.picker b:after{content:" ▾";color:#ffda89}
+#settings{width:min(94vw,430px);max-height:94dvh;padding:20px;background:#1b1026;border:1px solid #da9b65;border-radius:16px;color:white;letter-spacing:0}
+#settings::backdrop{background:#070411cd}
+#settings h2{color:#ffda89;font:900 italic 23px Arial;margin:0}
+#settings p,#choices span{font:14px/1.35 system-ui;text-transform:none;letter-spacing:0;color:#e1d6eb}
+#choices{display:grid;gap:6px}
+#choices button{text-align:left;padding:10px;width:100%}
+#choices span{display:block;margin-top:3px;font-size:13px}
+#choices button[aria-pressed=true]{border-color:var(--ice);background:#14303c;color:var(--ice)}
+#choices button[aria-pressed=true]:before{content:"✓ "}
+.menuActions{display:flex;justify-content:space-between;margin-top:14px;gap:6px}
+#closeMenu{color:#27142c;background:#ffdb91}
+@media(max-width:650px),(max-height:570px){
+ button.picker,#mode.picker{padding:3px 5px;font-size:10px}
+ #mode.picker{width:93px}
+ .picker small{font-size:8px}
+ #settings{padding:13px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #settings{width:min(94vw,680px)}
+ #choices{grid-template-columns:repeat(3,1fr)}
+ #settings p,.menuActions{margin:6px 0}
+ #choices button{padding:6px}
+}

@@ -361,7 +361,7 @@ function updateGroove() {
   if (jackpot()) shot.textContent = multiplier+'× '+(shield?'Save':frozen>0?'Ice':'Pot')+' · ♥'+continues;
   shot.setAttribute('aria-label',shot.textContent);
   shot.setAttribute('aria-pressed', String(armed));
-  mode.disabled = state === 'playing' || state === 'paused' || (state === 'ready' && scores.some(Boolean));
+
 }
 
 function armShot() {
@@ -376,11 +376,94 @@ function armShot() {
   updateGroove();
 }
 shot.onclick = armShot;
-mode.onchange = () => {
-  mode.blur();
-  funk = tour() || wars() || mode.value==='funk';
-  resetGame();
+const difficulty = byId('level');
+const settings = byId('settings');
+const modes = {
+  jackpot: ['Jackpot','Five pinball tables. Hit stars for bonus points. One continue.'],
+  tour: ['World Tour','Beat five city champions, each with a signature move.'],
+  wars: ['Bottle Wars','Choose Curve, Freeze or Rocket. Charge it with three returns.'],
+  duel: ['2 Players','Share this screen. Drag on your own half of the court.'],
+  funk: ['Funk','Charge a curve shot with three returns. Tap the meter to arm it.'],
+  classic: ['Classic','First to seven. No bumpers or special shots.']
 };
+const difficulties = [
+  ['Casual','Slower serves and a more forgiving opponent.'],
+  ['Club','Medium speed and balanced CPU reactions.'],
+  ['Pro','Fast serves and the quickest CPU reactions.']
+];
+let difficultyIndex = 1;
+
+function refreshPickers() {
+  mode.querySelector('b').textContent = modes[mode.value][0];
+  difficulty.querySelector('b').textContent = duel() ? 'Local' : tour() ? 'Boss' : difficulties[difficultyIndex][0];
+}
+
+function addChoice(name, description, selected, choose) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  const detail = document.createElement('span');
+  detail.textContent = description;
+  button.append(detail);
+  button.setAttribute('aria-pressed', String(selected));
+  button.onclick = choose;
+  byId('choices').append(button);
+}
+
+function openSettings(picker) {
+  if (state === 'playing') toggle();
+  releaseControls();
+  const pickingMode = picker === mode;
+  const title = byId('menuTitle');
+  const note = byId('menuNote');
+  const choices = byId('choices');
+  const other = byId('otherMenu');
+  choices.replaceChildren();
+  title.textContent = pickingMode ? 'Game mode' : 'CPU difficulty';
+  note.textContent = pickingMode ? 'Choose a game, then tap Serve.' : 'Changes apply without resetting your score.';
+  other.textContent = pickingMode ? 'Difficulty' : 'Game mode';
+  other.onclick = () => openSettings(pickingMode ? difficulty : mode);
+  byId('closeMenu').textContent = state === 'paused' ? 'Keep paused' : 'Close';
+
+  if (pickingMode) {
+    for (const [key,[name,description]] of Object.entries(modes)) {
+      const change = () => {
+        mode.value = key;
+        funk = tour() || wars() || key === 'funk';
+        refreshPickers();
+        settings.close();
+        resetGame();
+      };
+      addChoice(name,description,key===mode.value,()=>{
+        if (key===mode.value) return settings.close();
+        const ongoing = state==='paused' || (state==='ready' && scores.some(Boolean))
+          || (jackpot() && (tableIndex>0 || !continues || state==='over'));
+        if (!ongoing) return change();
+        title.textContent = 'Switch to '+name+'?';
+        note.textContent = jackpot() ? 'This ends your Jackpot run and clears the score.' : 'This ends your current match and clears the score.';
+        choices.replaceChildren();
+        addChoice('Switch mode',description,false,change);
+        other.textContent='Go back';
+        other.onclick=()=>openSettings(mode);
+        other.focus();
+      });
+    }
+  } else if (duel() || tour()) {
+    note.textContent = duel() ? 'Two people control the bottles. There is no CPU in this mode.'
+      : 'Each World Tour boss sets the difficulty. Choose another mode to play against Casual, Club or Pro.';
+  } else {
+    difficulties.forEach(([name,description],i)=>addChoice(name,description,i===difficultyIndex,()=>{
+      difficultyIndex=i;
+      reaction=0;
+      refreshPickers();
+      settings.close();
+    }));
+  }
+  if (!settings.open) settings.showModal();
+  (choices.querySelector('[aria-pressed=true]') || other).focus();
+}
+mode.onclick=()=>openSettings(mode);
+difficulty.onclick=()=>openSettings(difficulty);
+byId('closeMenu').onclick=()=>settings.close();
 
 function show(next, title = '', hint = '') {
   state = next;
@@ -392,7 +475,6 @@ function show(next, title = '', hint = '') {
   byId('banner').classList.toggle('table-title',jackpot() && !!title);
   byId('banner').innerHTML = title ? title + '<small>' + hint + '</small>' : '';
   byId('action').textContent = {ready:'Serve', playing:'Pause', paused:'Resume', over:'Rematch'}[next];
-  byId('level').disabled = (jackpot() && (tableIndex>0 || !continues)) || tour() || duel() || next !== 'ready' || scores.some(Boolean);
 }
 
 function prepare(message) {
@@ -468,7 +550,7 @@ function toggle() {
   }
   if (state === 'ready') {
     tone(520);
-    vx = -[345,410,470][byId('level').selectedIndex];
+    vx = -[345,410,470][difficultyIndex];
     if (jackpot()) vx -= tableIndex*17;
     if (tour()) vx = -355-stage*25;
     if (duel()) vx = (scores[0]+scores[1])%2 ? 410 : -410;
@@ -533,7 +615,7 @@ function step(dt) {
     frozen -= dt;
     if (frozen<=0) updateGroove();
   } else {
-    const level = byId('level').selectedIndex;
+    const level = difficultyIndex;
     reaction -= dt;
     if (reaction <= 0) {
       reaction = tour() ? .19-stage*.028 : [.21,.125,.075][level];
@@ -945,11 +1027,10 @@ sound.onclick=()=>{
 
 byId('action').onclick = toggle;
 byId('reset').onclick = resetGame;
-byId('level').onchange = e => e.target.blur();
 window.addEventListener('keydown', e => {
+  if (settings.open) return;
   const k = e.key.toLowerCase();
   if (k === 'x' && !e.repeat) armShot();
-  if (e.target.tagName === 'SELECT' && !['w','s'].includes(k)) return;
   const sideways = portrait && ['a','d','arrowleft','arrowright'].includes(k);
   if (!sideways && !['w','s','arrowup','arrowdown',' '].includes(k)) return;
   e.preventDefault();

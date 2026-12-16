@@ -2,7 +2,7 @@
 
 Open `index.html` with `game.js` and `arcade.css` alongside it. No build, downloads or accounts required. For local development run `python3 -m http.server 3070 --bind 127.0.0.1` in this folder.
 
-Choose a game from the menu on the right of the scoreboard. Reset clears the match and reopens the menu. First to seven wins.
+Tap Mode to choose a game or Difficulty to choose Casual, Club or Pro. Opening either menu pauses play. Difficulty changes preserve the score. Switching games during a match asks before resetting it. In fullscreen, reach Difficulty through the Mode menu. Tap Resume to keep playing. First to seven wins.
 
 - **Jackpot** starts on a pinball table. Stars raise the value of the rally for both sides, up to three points. Each hit randomly grants a one-use left rail (Save), briefly stops the CPU (Ice), or fills the pot (Max). After four consecutive pops the stars go dark until a bottle returns the ball.
 - **World Tour** takes you through Miami, Vegas, Tokyo, Dubai and Ibiza. Each champion has a signature move shown before serving. Win to unlock the next stop. Your browser remembers the next opponent when local storage is available. Completing Ibiza starts a new circuit.
